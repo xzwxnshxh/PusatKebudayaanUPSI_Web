@@ -1,0 +1,578 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Carbon\Carbon;
+
+class AdminRentalRecordController extends Controller
+{
+    private function adminName()
+    {
+        return session('admin_name', env('ADMIN_NAME', 'Admin'));
+    }
+
+    private function hasTable($table)
+    {
+        return Schema::hasTable($table);
+    }
+
+    private function hasColumn($table, $column)
+    {
+        return Schema::hasColumn($table, $column);
+    }
+
+    private function monthName($month)
+    {
+        $months = [
+            1 => 'Jan',
+            2 => 'Feb',
+            3 => 'Mac',
+            4 => 'Apr',
+            5 => 'Mei',
+            6 => 'Jun',
+            7 => 'Jul',
+            8 => 'Ogos',
+            9 => 'Sep',
+            10 => 'Okt',
+            11 => 'Nov',
+            12 => 'Dis',
+        ];
+
+        return $months[(int) $month] ?? '';
+    }
+
+    private function completedRentalQuery()
+    {
+        $query = DB::table('rental_records as rr')
+            ->join('appointments as a', 'a.id', '=', 'rr.appointment_id');
+
+        if ($this->hasColumn('appointments', 'status')) {
+            $query->where('a.status', 'Completed');
+        }
+
+        return $query;
+    }
+
+    private function applyPickupDateRange($query, $startDate, $endDate)
+    {
+        if ($this->hasColumn('appointments', 'pickup_date')) {
+            $query->whereBetween('a.pickup_date', [
+                $startDate->format('Y-m-d'),
+                $endDate->format('Y-m-d'),
+            ]);
+        }
+
+        return $query;
+    }
+
+    private function getPeriodData($period, $dateInputValue, $weekInputValue, $monthInputValue, $yearInputValue)
+    {
+        if ($period == 'daily') {
+            $selectedDate = Carbon::parse($dateInputValue);
+
+            return [
+                'startDate' => $selectedDate->copy(),
+                'endDate' => $selectedDate->copy(),
+                'periodTitle' => 'Harian (' . $selectedDate->format('d/m/Y') . ')',
+            ];
+        }
+
+        if ($period == 'weekly') {
+            if (!preg_match('/^(\d{4})-W(\d{2})$/', $weekInputValue, $matches)) {
+                $weekInputValue = now()->format('o-\WW');
+                preg_match('/^(\d{4})-W(\d{2})$/', $weekInputValue, $matches);
+            }
+
+            $selectedYear = (int) $matches[1];
+            $selectedWeek = (int) $matches[2];
+
+            $startOfWeek = Carbon::now()
+                ->setISODate($selectedYear, $selectedWeek)
+                ->startOfWeek(Carbon::MONDAY);
+
+            $endOfWeek = $startOfWeek->copy()->endOfWeek(Carbon::SUNDAY);
+
+            return [
+                'startDate' => $startOfWeek,
+                'endDate' => $endOfWeek,
+                'periodTitle' => 'Minggu ' . $selectedWeek . ' (' . $startOfWeek->format('d/m') . ' - ' . $endOfWeek->format('d/m/Y') . ')',
+            ];
+        }
+
+        if ($period == 'monthly') {
+            $selectedMonth = Carbon::parse($monthInputValue . '-01');
+
+            return [
+                'startDate' => $selectedMonth->copy()->startOfMonth(),
+                'endDate' => $selectedMonth->copy()->endOfMonth(),
+                'periodTitle' => 'Bulanan (' . $this->monthName($selectedMonth->month) . ' ' . $selectedMonth->year . ')',
+            ];
+        }
+
+        $selectedYear = (int) $yearInputValue;
+
+        return [
+            'startDate' => Carbon::create($selectedYear, 1, 1),
+            'endDate' => Carbon::create($selectedYear, 12, 31),
+            'periodTitle' => 'Tahunan (' . $selectedYear . ')',
+        ];
+    }
+
+    private function buildCompletedChart($period, $dateInputValue, $weekInputValue, $monthInputValue, $yearInputValue)
+    {
+        $completedChart = [
+            'labels' => [],
+            'data' => [],
+        ];
+
+        if (!$this->hasTable('rental_records') || !$this->hasTable('appointments')) {
+            return $completedChart;
+        }
+
+        if (!$this->hasColumn('appointments', 'pickup_date')) {
+            return $completedChart;
+        }
+
+        if ($period == 'daily') {
+            $selectedDate = Carbon::parse($dateInputValue);
+
+            $completedChart['labels'] = [$selectedDate->format('d/m')];
+
+            $completedChart['data'][] = $this->completedRentalQuery()
+                ->whereDate('a.pickup_date', $selectedDate->format('Y-m-d'))
+                ->count();
+        }
+
+        elseif ($period == 'weekly') {
+            if (!preg_match('/^(\d{4})-W(\d{2})$/', $weekInputValue, $matches)) {
+                $weekInputValue = now()->format('o-\WW');
+                preg_match('/^(\d{4})-W(\d{2})$/', $weekInputValue, $matches);
+            }
+
+            $selectedYear = (int) $matches[1];
+            $selectedWeek = (int) $matches[2];
+
+            $startOfWeek = Carbon::now()
+                ->setISODate($selectedYear, $selectedWeek)
+                ->startOfWeek(Carbon::MONDAY);
+
+            $days = [
+                'Isn' => $startOfWeek->copy(),
+                'Sel' => $startOfWeek->copy()->addDays(1),
+                'Rab' => $startOfWeek->copy()->addDays(2),
+                'Kha' => $startOfWeek->copy()->addDays(3),
+                'Jum' => $startOfWeek->copy()->addDays(4),
+                'Sab' => $startOfWeek->copy()->addDays(5),
+                'Aha' => $startOfWeek->copy()->addDays(6),
+            ];
+
+            foreach ($days as $label => $date) {
+                $completedChart['labels'][] = $label;
+
+                $completedChart['data'][] = $this->completedRentalQuery()
+                    ->whereDate('a.pickup_date', $date->format('Y-m-d'))
+                    ->count();
+            }
+        }
+
+        elseif ($period == 'monthly') {
+            $selectedMonth = Carbon::parse($monthInputValue . '-01');
+
+            $startOfMonth = $selectedMonth->copy()->startOfMonth();
+            $endOfMonth = $selectedMonth->copy()->endOfMonth();
+
+            for ($weekNo = 1; $weekNo <= 5; $weekNo++) {
+                $weekStart = $startOfMonth->copy()->addWeeks($weekNo - 1);
+                $weekEnd = $weekStart->copy()->addDays(6);
+
+                $completedChart['labels'][] = 'Minggu ' . $weekNo;
+
+                if ($weekStart->gt($endOfMonth)) {
+                    $completedChart['data'][] = 0;
+                    continue;
+                }
+
+                if ($weekEnd->gt($endOfMonth)) {
+                    $weekEnd = $endOfMonth->copy();
+                }
+
+                $completedChart['data'][] = $this->completedRentalQuery()
+                    ->whereBetween('a.pickup_date', [
+                        $weekStart->format('Y-m-d'),
+                        $weekEnd->format('Y-m-d'),
+                    ])
+                    ->count();
+            }
+        }
+
+        else {
+            $selectedYear = (int) $yearInputValue;
+
+            for ($monthNo = 1; $monthNo <= 12; $monthNo++) {
+                $completedChart['labels'][] = $this->monthName($monthNo);
+
+                $completedChart['data'][] = $this->completedRentalQuery()
+                    ->whereYear('a.pickup_date', $selectedYear)
+                    ->whereMonth('a.pickup_date', $monthNo)
+                    ->count();
+            }
+        }
+
+        return $completedChart;
+    }
+
+    public function index(Request $request)
+    {
+        $adminName = $this->adminName();
+
+        $period = $request->period ?? 'monthly';
+
+        if (!in_array($period, ['daily', 'weekly', 'monthly', 'yearly'])) {
+            $period = 'monthly';
+        }
+
+        $dateInputValue = $request->date ?? now()->format('Y-m-d');
+        $weekInputValue = $request->week ?? now()->format('o-\WW');
+        $monthInputValue = $request->month ?? now()->format('Y-m');
+        $yearInputValue = $request->year ?? now()->format('Y');
+
+        $topLimit = (int) ($request->top ?? 10);
+
+        if (!in_array($topLimit, [5, 10, 15, 20])) {
+            $topLimit = 10;
+        }
+
+        $selectedCategory = $request->item_category ?? 'all';
+        $selectedPayment = $request->payment_status ?? 'all';
+        $search = $request->search ?? '';
+
+        $fixedCategories = [
+            'Pakaian & Aksesori Kebudayaan',
+            'Peralatan Muzik Moden/Tradisional',
+        ];
+
+        $periodData = $this->getPeriodData(
+            $period,
+            $dateInputValue,
+            $weekInputValue,
+            $monthInputValue,
+            $yearInputValue
+        );
+
+        $startDate = $periodData['startDate'];
+        $endDate = $periodData['endDate'];
+        $periodTitle = $periodData['periodTitle'];
+
+        $completedChart = $this->buildCompletedChart(
+            $period,
+            $dateInputValue,
+            $weekInputValue,
+            $monthInputValue,
+            $yearInputValue
+        );
+
+        $totalRentalRecords = 0;
+        $totalIncome = 0;
+        $totalItemsRented = 0;
+        $topCategory = '-';
+
+        if ($this->hasTable('rental_records') && $this->hasTable('appointments')) {
+            $totalRentalRecordsQuery = $this->completedRentalQuery();
+            $totalRentalRecordsQuery = $this->applyPickupDateRange($totalRentalRecordsQuery, $startDate, $endDate);
+            $totalRentalRecords = $totalRentalRecordsQuery->count();
+
+            if ($this->hasColumn('rental_records', 'total_price')) {
+                $incomeQuery = $this->completedRentalQuery();
+                $incomeQuery = $this->applyPickupDateRange($incomeQuery, $startDate, $endDate);
+                $totalIncome = $incomeQuery->sum('rr.total_price');
+            }
+        }
+
+        if (
+            $this->hasTable('appointment_items') &&
+            $this->hasTable('appointments') &&
+            $this->hasTable('rental_records')
+        ) {
+            $itemsQuery = DB::table('appointment_items as ai')
+                ->join('appointments as a', 'a.id', '=', 'ai.appointment_id')
+                ->join('rental_records as rr', 'rr.appointment_id', '=', 'a.id');
+
+            if ($this->hasColumn('appointments', 'status')) {
+                $itemsQuery->where('a.status', 'Completed');
+            }
+
+            if ($this->hasColumn('appointments', 'pickup_date')) {
+                $itemsQuery->whereBetween('a.pickup_date', [
+                    $startDate->format('Y-m-d'),
+                    $endDate->format('Y-m-d'),
+                ]);
+            }
+
+            $totalItemsRented = $itemsQuery->sum('ai.quantity');
+        }
+
+        $categoryChart = [
+            'labels' => $fixedCategories,
+            'data' => [],
+        ];
+
+        foreach ($fixedCategories as $fixedCategory) {
+            $categoryTotal = 0;
+
+            if (
+                $this->hasTable('appointment_items') &&
+                $this->hasTable('appointments') &&
+                $this->hasTable('rental_records') &&
+                $this->hasTable('items') &&
+                $this->hasTable('categories')
+            ) {
+                $categoryQuery = DB::table('appointment_items as ai')
+                    ->join('appointments as a', 'a.id', '=', 'ai.appointment_id')
+                    ->join('rental_records as rr', 'rr.appointment_id', '=', 'a.id')
+                    ->join('items as i', 'i.id', '=', 'ai.item_id')
+                    ->leftJoin('categories as c', 'c.id', '=', 'i.category_id');
+
+                if ($this->hasColumn('appointments', 'status')) {
+                    $categoryQuery->where('a.status', 'Completed');
+                }
+
+                if ($this->hasColumn('appointments', 'pickup_date')) {
+                    $categoryQuery->whereBetween('a.pickup_date', [
+                        $startDate->format('Y-m-d'),
+                        $endDate->format('Y-m-d'),
+                    ]);
+                }
+
+                $categoryTotal = $categoryQuery
+                    ->where('c.name', $fixedCategory)
+                    ->sum('ai.quantity');
+            }
+
+            $categoryChart['data'][] = (int) $categoryTotal;
+        }
+
+        if (!empty($categoryChart['data'])) {
+            $maxCategoryValue = max($categoryChart['data']);
+
+            if ($maxCategoryValue > 0) {
+                $maxIndex = array_search($maxCategoryValue, $categoryChart['data']);
+                $topCategory = $categoryChart['labels'][$maxIndex] ?? '-';
+            }
+        }
+
+        $topItemChart = [
+            'labels' => [],
+            'data' => [],
+        ];
+
+        if (
+            $this->hasTable('appointment_items') &&
+            $this->hasTable('appointments') &&
+            $this->hasTable('rental_records') &&
+            $this->hasTable('items') &&
+            $this->hasTable('categories')
+        ) {
+            $topItemQuery = DB::table('appointment_items as ai')
+                ->join('appointments as a', 'a.id', '=', 'ai.appointment_id')
+                ->join('rental_records as rr', 'rr.appointment_id', '=', 'a.id')
+                ->join('items as i', 'i.id', '=', 'ai.item_id')
+                ->leftJoin('categories as c', 'c.id', '=', 'i.category_id');
+
+            if ($this->hasColumn('appointments', 'status')) {
+                $topItemQuery->where('a.status', 'Completed');
+            }
+
+            if ($this->hasColumn('appointments', 'pickup_date')) {
+                $topItemQuery->whereBetween('a.pickup_date', [
+                    $startDate->format('Y-m-d'),
+                    $endDate->format('Y-m-d'),
+                ]);
+            }
+
+            if ($selectedCategory !== 'all') {
+                $topItemQuery->where('c.name', $selectedCategory);
+            }
+
+            $topItems = $topItemQuery
+                ->select('i.name as item_name', DB::raw('sum(ai.quantity) as total_quantity'))
+                ->groupBy('i.name')
+                ->orderByDesc('total_quantity')
+                ->limit($topLimit)
+                ->get();
+
+            foreach ($topItems as $item) {
+                $topItemChart['labels'][] = $item->item_name ?? '-';
+                $topItemChart['data'][] = (int) $item->total_quantity;
+            }
+        }
+
+        $tableRecords = collect();
+
+        if ($this->hasTable('rental_records') && $this->hasTable('appointments')) {
+            $selectColumns = [
+                'rr.*',
+                'a.id as appointment_id',
+            ];
+
+            if ($this->hasColumn('rental_records', 'return_date')) {
+                $selectColumns[] = 'rr.return_date as rental_return_date';
+            } else {
+                $selectColumns[] = DB::raw("null as rental_return_date");
+            }
+
+            if ($this->hasColumn('appointments', 'return_date')) {
+                $selectColumns[] = 'a.return_date as appointment_return_date';
+            } else {
+                $selectColumns[] = DB::raw("null as appointment_return_date");
+            }
+
+            if ($this->hasColumn('appointments', 'client_name')) {
+                $selectColumns[] = 'a.client_name';
+            } else {
+                $selectColumns[] = DB::raw("'-' as client_name");
+            }
+
+            if ($this->hasColumn('appointments', 'client_type')) {
+                $selectColumns[] = 'a.client_type';
+            } else {
+                $selectColumns[] = DB::raw("'-' as client_type");
+            }
+
+            if ($this->hasColumn('appointments', 'matric_no')) {
+                $selectColumns[] = 'a.matric_no';
+            } elseif ($this->hasColumn('appointments', 'no_matrik')) {
+                $selectColumns[] = 'a.no_matrik as matric_no';
+            } else {
+                $selectColumns[] = DB::raw("null as matric_no");
+            }
+
+            if ($this->hasColumn('appointments', 'programme')) {
+                $selectColumns[] = 'a.programme';
+            } elseif ($this->hasColumn('appointments', 'jurusan')) {
+                $selectColumns[] = 'a.jurusan as programme';
+            } else {
+                $selectColumns[] = DB::raw("null as programme");
+            }
+
+            if ($this->hasColumn('appointments', 'pickup_date')) {
+                $selectColumns[] = 'a.pickup_date';
+            } else {
+                $selectColumns[] = DB::raw("null as pickup_date");
+            }
+
+            $tableQuery = DB::table('rental_records as rr')
+                ->join('appointments as a', 'a.id', '=', 'rr.appointment_id')
+                ->select($selectColumns);
+
+            if ($this->hasColumn('appointments', 'status')) {
+                $tableQuery->where('a.status', 'Completed');
+            }
+
+            if ($this->hasColumn('appointments', 'pickup_date')) {
+                $tableQuery->whereBetween('a.pickup_date', [
+                    $startDate->format('Y-m-d'),
+                    $endDate->format('Y-m-d'),
+                ]);
+            }
+
+            if ($selectedPayment !== 'all' && $this->hasColumn('rental_records', 'payment_status')) {
+                $tableQuery->where('rr.payment_status', $selectedPayment);
+            }
+
+            if ($this->hasColumn('rental_records', 'return_date')) {
+                $tableQuery->orderBy('rr.return_date', 'desc');
+            } else {
+                $tableQuery->orderBy('rr.id', 'desc');
+            }
+
+            $tableRecords = $tableQuery->get();
+
+            $appointmentIds = $tableRecords->pluck('appointment_id')->toArray();
+
+            $itemsByAppointment = collect();
+
+            if (
+                count($appointmentIds) > 0 &&
+                $this->hasTable('appointment_items') &&
+                $this->hasTable('items')
+            ) {
+                $itemsByAppointment = DB::table('appointment_items as ai')
+                    ->join('items as i', 'i.id', '=', 'ai.item_id')
+                    ->leftJoin('categories as c', 'c.id', '=', 'i.category_id')
+                    ->whereIn('ai.appointment_id', $appointmentIds)
+                    ->select(
+                        'ai.appointment_id',
+                        'ai.quantity',
+                        'i.name as item_name',
+                        'c.name as category_name'
+                    )
+                    ->get()
+                    ->groupBy('appointment_id');
+            }
+
+            $tableRecords = $tableRecords->map(function ($record) use ($itemsByAppointment) {
+                $items = $itemsByAppointment[$record->appointment_id] ?? collect();
+
+                $record->item_names = $items->pluck('item_name')->filter()->implode(', ');
+                $record->category_names = $items->pluck('category_name')->filter()->unique()->implode(', ');
+                $record->total_quantity = $items->sum('quantity');
+
+                $record->display_return_date = $record->rental_return_date
+                    ?? $record->appointment_return_date
+                    ?? null;
+
+                return $record;
+            });
+
+            if ($selectedCategory !== 'all') {
+                $tableRecords = $tableRecords->filter(function ($record) use ($selectedCategory) {
+                    return str_contains($record->category_names ?? '', $selectedCategory);
+                })->values();
+            }
+
+            if (!empty($search)) {
+                $searchLower = strtolower($search);
+
+                $tableRecords = $tableRecords->filter(function ($record) use ($searchLower) {
+                    $clientName = strtolower($record->client_name ?? '');
+                    $matricNo = strtolower($record->matric_no ?? '');
+                    $programme = strtolower($record->programme ?? '');
+                    $itemNames = strtolower($record->item_names ?? '');
+                    $categoryNames = strtolower($record->category_names ?? '');
+
+                    return str_contains($clientName, $searchLower)
+                        || str_contains($matricNo, $searchLower)
+                        || str_contains($programme, $searchLower)
+                        || str_contains($itemNames, $searchLower)
+                        || str_contains($categoryNames, $searchLower);
+                })->values();
+            }
+        }
+
+        return view('admin.rental-records', compact(
+            'adminName',
+            'period',
+            'periodTitle',
+            'dateInputValue',
+            'weekInputValue',
+            'monthInputValue',
+            'yearInputValue',
+            'topLimit',
+            'selectedCategory',
+            'selectedPayment',
+            'search',
+            'fixedCategories',
+            'totalRentalRecords',
+            'totalIncome',
+            'totalItemsRented',
+            'topCategory',
+            'completedChart',
+            'categoryChart',
+            'topItemChart',
+            'tableRecords'
+        ));
+    }
+}
