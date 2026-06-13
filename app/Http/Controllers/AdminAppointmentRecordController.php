@@ -128,12 +128,6 @@ class AdminAppointmentRecordController extends Controller
             'a.id',
         ];
 
-        if ($this->hasColumn('appointments', 'hidden_from_appointment_record')) {
-            $selectColumns[] = 'a.hidden_from_appointment_record';
-        } else {
-            $selectColumns[] = DB::raw('false as hidden_from_appointment_record');
-        }
-
         if ($this->hasColumn('appointments', 'status')) {
             $selectColumns[] = 'a.status';
         } else {
@@ -496,9 +490,7 @@ class AdminAppointmentRecordController extends Controller
             $yearInputValue
         );
 
-        $tableRecords = $periodRecords->filter(function ($record) {
-            return empty($record->hidden_from_appointment_record);
-        })->values();
+        $tableRecords = $periodRecords;
 
         if ($selectedStatus !== 'all') {
             $tableRecords = $tableRecords->filter(function ($record) use ($selectedStatus) {
@@ -520,15 +512,11 @@ class AdminAppointmentRecordController extends Controller
                 $phone = strtolower($record->phone_number ?? '');
                 $matricNo = strtolower($record->matric_no ?? '');
                 $programme = strtolower($record->programme ?? '');
-                $staffNo = strtolower($record->staff_no ?? '');
-                $ptj = strtolower($record->ptj ?? '');
 
                 return str_contains($clientName, $searchLower)
                     || str_contains($phone, $searchLower)
                     || str_contains($matricNo, $searchLower)
-                    || str_contains($programme, $searchLower)
-                    || str_contains($staffNo, $searchLower)
-                    || str_contains($ptj, $searchLower);
+                    || str_contains($programme, $searchLower);
             })->values();
         }
 
@@ -544,25 +532,12 @@ class AdminAppointmentRecordController extends Controller
             ->unique()
             ->values();
 
-        if (!$clientTypes->contains('Staff')) {
-            $clientTypes->push('Staff');
-        }
-
-        $availableDeleteYears = $tableRecords
-            ->map(function ($record) {
-                $dateValue = $record->pickup_date
-                    ?? $record->appointment_confirmed_on
-                    ?? $record->completed_on
-                    ?? $record->cancelled_on
-                    ?? $record->created_at
-                    ?? null;
-
-                if (empty($dateValue)) {
-                    return null;
-                }
-
+        $availableYears = $allRecords
+            ->pluck('display_record_date')
+            ->filter()
+            ->map(function ($date) {
                 try {
-                    return Carbon::parse($dateValue)->format('Y');
+                    return Carbon::parse($date)->format('Y');
                 } catch (\Exception $e) {
                     return null;
                 }
@@ -592,84 +567,179 @@ class AdminAppointmentRecordController extends Controller
             'statusChart',
             'trendChart',
             'tableRecords',
-            'availableDeleteYears'
+            'availableYears'
         ));
     }
 
-    public function bulkDelete(Request $request)
+    private function hardDeleteAppointments(array $ids)
     {
-        $ids = $request->appointment_ids ?? $request->record_ids ?? $request->selected_ids ?? [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        if (count($ids) === 0) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($ids) {
+            $affectedItemIds = [];
+
+            if ($this->hasTable('appointment_items')) {
+                $affectedItemIds = DB::table('appointment_items')
+                    ->whereIn('appointment_id', $ids)
+                    ->pluck('item_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->toArray();
+            }
+
+            if ($this->hasTable('rental_records')) {
+                DB::table('rental_records')
+                    ->whereIn('appointment_id', $ids)
+                    ->delete();
+            }
+
+            if ($this->hasTable('invoices') && $this->hasColumn('invoices', 'appointment_id')) {
+                DB::table('invoices')
+                    ->whereIn('appointment_id', $ids)
+                    ->delete();
+            }
+
+            if ($this->hasTable('appointment_items')) {
+                DB::table('appointment_items')
+                    ->whereIn('appointment_id', $ids)
+                    ->delete();
+            }
+
+            $deleted = DB::table('appointments')
+                ->whereIn('id', $ids)
+                ->delete();
+
+            foreach ($affectedItemIds as $itemId) {
+                $this->recalculateItemStock($itemId);
+            }
+
+            return $deleted;
+        });
+    }
+
+    private function recalculateItemStock($itemId)
+    {
+        if (!$this->hasTable('items')) {
+            return;
+        }
+
+        $item = DB::table('items')
+            ->where('id', $itemId)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$item) {
+            return;
+        }
+
+        $reservedQuantity = 0;
+
+        if ($this->hasTable('appointment_items') && $this->hasTable('appointments')) {
+            $reservedQuery = DB::table('appointment_items')
+                ->join('appointments', 'appointments.id', '=', 'appointment_items.appointment_id')
+                ->where('appointment_items.item_id', $itemId);
+
+            if ($this->hasColumn('appointments', 'status')) {
+                $reservedQuery->whereNotIn(DB::raw("lower(coalesce(appointments.status, ''))"), [
+                    'completed',
+                    'cancelled',
+                ]);
+            }
+
+            $reservedQuantity = (int) $reservedQuery->sum('appointment_items.quantity');
+        }
+
+        $originalQuantity = $this->hasColumn('items', 'original_quantity')
+            ? (int) ($item->original_quantity ?? 0)
+            : (int) ($item->quantity ?? 0);
+
+        $newQuantity = max($originalQuantity - $reservedQuantity, 0);
+
+        $update = [];
+
+        if ($this->hasColumn('items', 'quantity')) {
+            $update['quantity'] = $newQuantity;
+        }
+
+        if ($this->hasColumn('items', 'status') && ($item->status ?? '') !== 'Under Maintenance') {
+            $update['status'] = $newQuantity > 0 ? 'Available' : 'Not Available';
+        }
+
+        if (!empty($update)) {
+            DB::table('items')
+                ->where('id', $itemId)
+                ->update($update);
+        }
+    }
+
+
+    private function selectedIdsFromRequest(Request $request)
+    {
+        $ids = $request->input('selected_ids', []);
+
+        if (empty($ids)) {
+            $ids = $request->input('record_ids', []);
+        }
+
+        if (is_string($ids)) {
+            $ids = array_filter(explode(',', $ids));
+        }
 
         if (!is_array($ids)) {
             $ids = [];
         }
 
-        $ids = array_values(array_filter($ids));
+        return array_values(array_unique(array_filter(array_map('intval', $ids))));
+    }
 
-        if (empty($ids)) {
-            return back()->with('error', 'Sila pilih sekurang-kurangnya satu rekod temu janji.');
+    public function bulkDelete(Request $request)
+    {
+        $ids = $this->selectedIdsFromRequest($request);
+
+        if (count($ids) === 0) {
+            return back()->with('error', 'Sila pilih rekod temu janji yang ingin dipadam.');
         }
 
-        if (!$this->hasColumn('appointments', 'hidden_from_appointment_record')) {
-            return back()->with('error', 'Column hidden_from_appointment_record belum wujud. Sila run SQL yang diberikan dahulu.');
-        }
+        $deleted = $this->hardDeleteAppointments($ids);
 
-        $count = DB::table('appointments')
-            ->whereIn('id', $ids)
-            ->whereIn(DB::raw("lower(coalesce(status, ''))"), ['completed', 'cancelled'])
-            ->update([
-                'hidden_from_appointment_record' => true,
-                'updated_at' => now(),
-            ]);
-
-        return back()->with('success', $count . ' rekod temu janji telah dipadam daripada paparan Rekod Temu Janji sahaja.');
+        return back()->with('success', $deleted . ' rekod temu janji berjaya dipadam terus daripada database. Trend dan jumlah rekod telah dikemaskini.');
     }
 
     public function deleteByYear(Request $request)
     {
-        $year = $request->delete_year ?? null;
+        $year = $request->input('delete_year') ?? $request->input('year');
 
         if (empty($year)) {
             return back()->with('error', 'Sila pilih tahun rekod temu janji yang ingin dipadam.');
         }
 
-        if (!$this->hasColumn('appointments', 'hidden_from_appointment_record')) {
-            return back()->with('error', 'Column hidden_from_appointment_record belum wujud. Sila run SQL yang diberikan dahulu.');
+        $ids = $this->getRawAppointmentRecords()
+            ->filter(function ($record) use ($year) {
+                if (empty($record->display_record_date)) {
+                    return false;
+                }
+
+                try {
+                    return Carbon::parse($record->display_record_date)->format('Y') == $year;
+                } catch (\Exception $e) {
+                    return false;
+                }
+            })
+            ->pluck('id')
+            ->values()
+            ->toArray();
+
+        if (count($ids) === 0) {
+            return back()->with('error', 'Tiada rekod temu janji dijumpai untuk tahun ' . $year . '.');
         }
 
-        $records = $this->getRawAppointmentRecords();
+        $deleted = $this->hardDeleteAppointments($ids);
 
-        $ids = $records->filter(function ($record) use ($year) {
-            $dateValue = $record->pickup_date
-                ?? $record->appointment_confirmed_on
-                ?? $record->completed_on
-                ?? $record->cancelled_on
-                ?? $record->created_at
-                ?? null;
-
-            if (empty($dateValue)) {
-                return false;
-            }
-
-            try {
-                return Carbon::parse($dateValue)->format('Y') == (string) $year;
-            } catch (\Exception $e) {
-                return false;
-            }
-        })->pluck('id')->toArray();
-
-        if (empty($ids)) {
-            return back()->with('error', 'Tiada rekod temu janji untuk tahun ' . $year . '.');
-        }
-
-        $count = DB::table('appointments')
-            ->whereIn('id', $ids)
-            ->update([
-                'hidden_from_appointment_record' => true,
-                'updated_at' => now(),
-            ]);
-
-        return back()->with('success', $count . ' rekod temu janji tahun ' . $year . ' telah dipadam daripada paparan Rekod Temu Janji sahaja.');
+        return back()->with('success', $deleted . ' rekod temu janji tahun ' . $year . ' berjaya dipadam terus daripada database. Trend telah dikemaskini.');
     }
-
 }

@@ -41,9 +41,6 @@ class Appointment extends Model
         'completion_notes',
         'completed_on',
         'cancelled_on',
-        'hidden_from_appointment_management',
-        'hidden_from_appointment_record',
-        'hidden_from_rental_record',
         'created_at',
         'updated_at',
     ];

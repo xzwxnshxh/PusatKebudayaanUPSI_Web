@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login - Sistem Sewaan Barangan Pusat Kebudayaan UPSI</title>
+    <title>Admin Login - Sistem Sewaan Pusat Kebudayaan UPSI</title>
 
     <style>
         * {
@@ -352,7 +352,7 @@
                 </div>
 
                 <div class="system-title">
-                    <h2>Sistem Sewaan Barangan Pusat Kebudayaan UPSI</h2>
+                    <h2>Sistem Sewaan Pusat Kebudayaan UPSI</h2>
                     <p>Admin Portal</p>
                 </div>
 

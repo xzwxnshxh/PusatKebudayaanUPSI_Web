@@ -315,7 +315,6 @@ Route::middleware([AdminAuth::class])->group(function () {
     Route::get('/admin/appointments', [AdminAppointmentController::class, 'index']);
 
     Route::delete('/admin/appointments/bulk-delete', [AdminAppointmentController::class, 'bulkDelete']);
-    Route::delete('/admin/appointments/delete-year', [AdminAppointmentController::class, 'deleteByYear']);
 
     /*
     |--------------------------------------------------------------------------

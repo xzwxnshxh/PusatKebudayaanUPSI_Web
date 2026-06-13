@@ -774,6 +774,18 @@
             </div>
         </div>
 
+        @if(session('success'))
+            <div style="background:#dcfce7; border:1px solid #86efac; color:#166534; padding:14px 18px; border-radius:14px; font-weight:800; margin-bottom:16px;">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if(session('error'))
+            <div style="background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; padding:14px 18px; border-radius:14px; font-weight:800; margin-bottom:16px;">
+                {{ session('error') }}
+            </div>
+        @endif
+
         <div class="table-card">
             <div class="card-title">
                 <h2>Senarai Rekod Temu Janji</h2>
@@ -813,31 +825,22 @@
                 <button type="submit">Tapis Rekod</button>
             </form>
 
-            @php
-                $deleteYears = ($availableDeleteYears ?? collect())->isNotEmpty()
-                    ? $availableDeleteYears
-                    : $tableRecords->map(function ($record) {
-                        $dateValue = $record->pickup_date ?? $record->appointment_confirmed_on ?? $record->completed_on ?? $record->cancelled_on ?? $record->created_at ?? null;
-                        if (empty($dateValue)) return null;
-                        try { return \Carbon\Carbon::parse($dateValue)->format('Y'); } catch (\Exception $e) { return null; }
-                    })->filter()->unique()->sortDesc()->values();
-            @endphp
-
             <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:18px;">
-                <form id="appointmentRecordBulkDeleteForm" method="POST" action="/admin/appointment-records/bulk-delete" onsubmit="return confirmAppointmentRecordBulkDelete();" style="display:flex; gap:10px; align-items:center;">
+                <form id="appointmentBulkDeleteForm" method="POST" action="/admin/appointment-records/bulk-delete" onsubmit="return confirmAppointmentBulkDelete();" style="display:flex; gap:10px; align-items:center;">
                     @csrf
                     @method('DELETE')
+                    <input type="hidden" name="record_ids" id="appointmentSelectedIds">
                     <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:12px; padding:12px 18px; font-weight:900; cursor:pointer;">
                         Padam Rekod Dipilih
                     </button>
                 </form>
 
-                <form method="POST" action="/admin/appointment-records/delete-year" onsubmit="return confirmAppointmentRecordYearDelete();" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <form method="POST" action="/admin/appointment-records/delete-year" onsubmit="return confirmAppointmentYearDelete();" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
                     @csrf
                     @method('DELETE')
                     <select name="delete_year" required style="height:44px; border:1px solid #cbd5e1; border-radius:12px; padding:0 14px; font-weight:800;">
                         <option value="">Pilih Tahun Untuk Padam</option>
-                        @foreach($deleteYears as $deleteYear)
+                        @foreach(($availableYears ?? []) as $deleteYear)
                             <option value="{{ $deleteYear }}">{{ $deleteYear }}</option>
                         @endforeach
                     </select>
@@ -848,14 +851,14 @@
             </div>
 
             <div style="background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 14px; border-radius:14px; font-size:13px; font-weight:800; margin-bottom:15px;">
-                Nota: Padam di sini hanya menghilangkan rekod daripada Rekod Temu Janji. Rekod Sewaan tidak akan terjejas.
+                Nota: Padam di sini hanya memadam rekod terus daripada database. Data yang dipadam akan hilang daripada senarai, kad ringkasan dan trend.
             </div>
 
             <div class="table-wrapper">
                 <table>
                     <thead>
                         <tr>
-                            <th style="width:55px;"><input type="checkbox" id="appointmentRecordSelectAll" onchange="toggleAppointmentRecordSelectAll(this)"></th>
+                            <th style="width:55px;"><input type="checkbox" id="appointmentSelectAll" onchange="toggleAppointmentSelectAll(this)"></th>
                             <th style="width:55px;">No.</th>
                             <th style="width:150px;">Nama Pelanggan</th>
                             <th style="width:130px;">Jenis Pelanggan</th>
@@ -895,7 +898,9 @@
                             @endphp
 
                             <tr>
-                                <td><input type="checkbox" class="appointment-record-checkbox" name="appointment_ids[]" value="{{ $record->id }}" onchange="updateAppointmentRecordSelectedCount()"></td>
+                                <td>
+                                    <input type="checkbox" class="appointment-record-checkbox" value="{{ $record->id }}" onchange="updateAppointmentSelectedIds()">
+                                </td>
                                 <td>{{ $loop->iteration }}</td>
 
                                 <td class="name-text">{{ $record->client_name ?? '-' }}</td>
@@ -938,78 +943,48 @@
 </div>
 
 <script>
+    function updateAppointmentSelectedIds() {
+        const checked = Array.from(document.querySelectorAll('.appointment-record-checkbox:checked')).map(item => item.value);
+        const hiddenInput = document.getElementById('appointmentSelectedIds');
+        if (hiddenInput) {
+            hiddenInput.value = checked.join(',');
+        }
 
-    function getAppointmentRecordSelectedCheckboxes() {
-        return Array.from(document.querySelectorAll('.appointment-record-checkbox:checked'));
-    }
-
-    function updateAppointmentRecordSelectedCount() {
-        const selected = getAppointmentRecordSelectedCheckboxes();
-        const selectAll = document.getElementById('appointmentRecordSelectAll');
+        const selectAll = document.getElementById('appointmentSelectAll');
         const allBoxes = Array.from(document.querySelectorAll('.appointment-record-checkbox'));
-
-        if (selectAll) {
-            selectAll.checked = allBoxes.length > 0 && selected.length === allBoxes.length;
+        if (selectAll && allBoxes.length > 0) {
+            selectAll.checked = checked.length === allBoxes.length;
         }
     }
 
-    function toggleAppointmentRecordSelectAll(source) {
-        document.querySelectorAll('.appointment-record-checkbox').forEach(function (box) {
-            box.checked = source.checked;
+    function toggleAppointmentSelectAll(source) {
+        document.querySelectorAll('.appointment-record-checkbox').forEach(item => {
+            item.checked = source.checked;
         });
-        updateAppointmentRecordSelectedCount();
+        updateAppointmentSelectedIds();
     }
 
-    function confirmAppointmentRecordBulkDelete() {
-        const selected = getAppointmentRecordSelectedCheckboxes();
-
-        if (selected.length === 0) {
-            alert('Sila pilih sekurang-kurangnya satu rekod temu janji.');
+    function confirmAppointmentBulkDelete() {
+        updateAppointmentSelectedIds();
+        const value = document.getElementById('appointmentSelectedIds').value;
+        if (!value) {
+            alert('Sila pilih sekurang-kurangnya satu rekod temu janji untuk dipadam.');
             return false;
         }
 
-        if (!confirm('Pengesahan pertama: Anda pasti mahu padam ' + selected.length + ' rekod temu janji daripada paparan?')) {
+        if (!confirm('Pengesahan pertama: Padam rekod temu janji terpilih terus daripada database?')) {
             return false;
         }
 
-        if (!confirm('Pengesahan kedua: Rekod ini hanya akan hilang daripada Rekod Temu Janji. Teruskan?')) {
-            return false;
-        }
-
-        const form = document.getElementById('appointmentRecordBulkDeleteForm');
-        form.querySelectorAll('input[name="appointment_ids[]"]').forEach(function (input) {
-            input.remove();
-        });
-
-        selected.forEach(function (box) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'appointment_ids[]';
-            input.value = box.value;
-            form.appendChild(input);
-        });
-
-        return true;
+        return confirm('Pengesahan kedua: Rekod ini dipadam kekal dan trend akan dikemaskini. Teruskan?');
     }
 
-    function confirmAppointmentRecordYearDelete() {
-        const yearSelect = document.querySelector('form[action="/admin/appointment-records/delete-year"] select[name="delete_year"]');
-        const year = yearSelect ? yearSelect.value : '';
-
-        if (!year) {
-            alert('Sila pilih tahun untuk dipadam.');
+    function confirmAppointmentYearDelete() {
+        if (!confirm('Pengesahan pertama: Padam semua rekod temu janji untuk tahun yang dipilih terus daripada database?')) {
             return false;
         }
 
-        if (!confirm('Pengesahan pertama: Anda pasti mahu padam semua rekod temu janji tahun ' + year + ' daripada paparan?')) {
-            return false;
-        }
-
-        if (!confirm('Pengesahan kedua: Rekod Temu Janji tahun ' + year + ' akan hilang daripada paparan. Teruskan?')) {
-            return false;
-        }
-
-        return true;
+        return confirm('Pengesahan kedua: Rekod Temu Janji tahun tersebut akan dipadam kekal dan trend akan dikemaskini. Teruskan?');
     }
 
     const statusChartData = @json($statusChart);

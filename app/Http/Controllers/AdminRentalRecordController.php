@@ -417,18 +417,6 @@ class AdminRentalRecordController extends Controller
                 'a.id as appointment_id',
             ];
 
-            if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
-                $selectColumns[] = 'a.hidden_from_rental_record as appointment_hidden_from_rental_record';
-            } else {
-                $selectColumns[] = DB::raw('false as appointment_hidden_from_rental_record');
-            }
-
-            if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
-                $selectColumns[] = 'rr.hidden_from_rental_record as rental_hidden_from_rental_record';
-            } else {
-                $selectColumns[] = DB::raw('false as rental_hidden_from_rental_record');
-            }
-
             if ($this->hasColumn('rental_records', 'return_date')) {
                 $selectColumns[] = 'rr.return_date as rental_return_date';
             } else {
@@ -469,22 +457,6 @@ class AdminRentalRecordController extends Controller
                 $selectColumns[] = DB::raw("null as programme");
             }
 
-            if ($this->hasColumn('appointments', 'staff_no')) {
-                $selectColumns[] = 'a.staff_no';
-            } elseif ($this->hasColumn('appointments', 'employee_no')) {
-                $selectColumns[] = 'a.employee_no as staff_no';
-            } else {
-                $selectColumns[] = DB::raw("null as staff_no");
-            }
-
-            if ($this->hasColumn('appointments', 'ptj')) {
-                $selectColumns[] = 'a.ptj';
-            } elseif ($this->hasColumn('appointments', 'pusat_tanggungjawab')) {
-                $selectColumns[] = 'a.pusat_tanggungjawab as ptj';
-            } else {
-                $selectColumns[] = DB::raw("null as ptj");
-            }
-
             if ($this->hasColumn('appointments', 'pickup_date')) {
                 $selectColumns[] = 'a.pickup_date';
             } else {
@@ -497,20 +469,6 @@ class AdminRentalRecordController extends Controller
 
             if ($this->hasColumn('appointments', 'status')) {
                 $tableQuery->where('a.status', 'Completed');
-            }
-
-            if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
-                $tableQuery->where(function ($q) {
-                    $q->whereNull('a.hidden_from_rental_record')
-                      ->orWhere('a.hidden_from_rental_record', false);
-                });
-            }
-
-            if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
-                $tableQuery->where(function ($q) {
-                    $q->whereNull('rr.hidden_from_rental_record')
-                      ->orWhere('rr.hidden_from_rental_record', false);
-                });
             }
 
             if ($this->hasColumn('appointments', 'pickup_date')) {
@@ -582,43 +540,32 @@ class AdminRentalRecordController extends Controller
                     $clientName = strtolower($record->client_name ?? '');
                     $matricNo = strtolower($record->matric_no ?? '');
                     $programme = strtolower($record->programme ?? '');
-                    $staffNo = strtolower($record->staff_no ?? '');
-                    $ptj = strtolower($record->ptj ?? '');
                     $itemNames = strtolower($record->item_names ?? '');
                     $categoryNames = strtolower($record->category_names ?? '');
 
                     return str_contains($clientName, $searchLower)
                         || str_contains($matricNo, $searchLower)
                         || str_contains($programme, $searchLower)
-                        || str_contains($staffNo, $searchLower)
-                        || str_contains($ptj, $searchLower)
                         || str_contains($itemNames, $searchLower)
                         || str_contains($categoryNames, $searchLower);
                 })->values();
             }
         }
 
-        $availableDeleteYears = $tableRecords
-            ->map(function ($record) {
-                $dateValue = $record->pickup_date
-                    ?? $record->display_return_date
-                    ?? $record->created_at
-                    ?? null;
+        $availableYears = collect();
 
-                if (empty($dateValue)) {
-                    return null;
-                }
-
-                try {
-                    return Carbon::parse($dateValue)->format('Y');
-                } catch (\Exception $e) {
-                    return null;
-                }
-            })
-            ->filter()
-            ->unique()
-            ->sortDesc()
-            ->values();
+        if ($this->hasTable('rental_records') && $this->hasTable('appointments') && $this->hasColumn('appointments', 'pickup_date')) {
+            $availableYears = $this->completedRentalQuery()
+                ->select(DB::raw('extract(year from a.pickup_date) as year'))
+                ->whereNotNull('a.pickup_date')
+                ->groupBy(DB::raw('extract(year from a.pickup_date)'))
+                ->orderByDesc(DB::raw('extract(year from a.pickup_date)'))
+                ->pluck('year')
+                ->map(function ($year) {
+                    return (string) ((int) $year);
+                })
+                ->values();
+        }
 
         return view('admin.rental-records', compact(
             'adminName',
@@ -641,97 +588,182 @@ class AdminRentalRecordController extends Controller
             'categoryChart',
             'topItemChart',
             'tableRecords',
-            'availableDeleteYears'
+            'availableYears'
         ));
     }
 
-    public function bulkDelete(Request $request)
+    private function hardDeleteAppointments(array $ids)
     {
-        $ids = $request->record_ids ?? $request->appointment_ids ?? $request->selected_ids ?? [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        if (count($ids) === 0) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($ids) {
+            $affectedItemIds = [];
+
+            if ($this->hasTable('appointment_items')) {
+                $affectedItemIds = DB::table('appointment_items')
+                    ->whereIn('appointment_id', $ids)
+                    ->pluck('item_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->toArray();
+            }
+
+            if ($this->hasTable('rental_records')) {
+                DB::table('rental_records')
+                    ->whereIn('appointment_id', $ids)
+                    ->delete();
+            }
+
+            if ($this->hasTable('invoices') && $this->hasColumn('invoices', 'appointment_id')) {
+                DB::table('invoices')
+                    ->whereIn('appointment_id', $ids)
+                    ->delete();
+            }
+
+            if ($this->hasTable('appointment_items')) {
+                DB::table('appointment_items')
+                    ->whereIn('appointment_id', $ids)
+                    ->delete();
+            }
+
+            $deleted = DB::table('appointments')
+                ->whereIn('id', $ids)
+                ->delete();
+
+            foreach ($affectedItemIds as $itemId) {
+                $this->recalculateItemStock($itemId);
+            }
+
+            return $deleted;
+        });
+    }
+
+    private function recalculateItemStock($itemId)
+    {
+        if (!$this->hasTable('items')) {
+            return;
+        }
+
+        $item = DB::table('items')
+            ->where('id', $itemId)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$item) {
+            return;
+        }
+
+        $reservedQuantity = 0;
+
+        if ($this->hasTable('appointment_items') && $this->hasTable('appointments')) {
+            $reservedQuery = DB::table('appointment_items')
+                ->join('appointments', 'appointments.id', '=', 'appointment_items.appointment_id')
+                ->where('appointment_items.item_id', $itemId);
+
+            if ($this->hasColumn('appointments', 'status')) {
+                $reservedQuery->whereNotIn(DB::raw("lower(coalesce(appointments.status, ''))"), [
+                    'completed',
+                    'cancelled',
+                ]);
+            }
+
+            $reservedQuantity = (int) $reservedQuery->sum('appointment_items.quantity');
+        }
+
+        $originalQuantity = $this->hasColumn('items', 'original_quantity')
+            ? (int) ($item->original_quantity ?? 0)
+            : (int) ($item->quantity ?? 0);
+
+        $newQuantity = max($originalQuantity - $reservedQuantity, 0);
+
+        $update = [];
+
+        if ($this->hasColumn('items', 'quantity')) {
+            $update['quantity'] = $newQuantity;
+        }
+
+        if ($this->hasColumn('items', 'status') && ($item->status ?? '') !== 'Under Maintenance') {
+            $update['status'] = $newQuantity > 0 ? 'Available' : 'Not Available';
+        }
+
+        if (!empty($update)) {
+            DB::table('items')
+                ->where('id', $itemId)
+                ->update($update);
+        }
+    }
+
+
+    private function selectedIdsFromRequest(Request $request)
+    {
+        $ids = $request->input('selected_ids', []);
+
+        if (empty($ids)) {
+            $ids = $request->input('record_ids', []);
+        }
+
+        if (is_string($ids)) {
+            $ids = array_filter(explode(',', $ids));
+        }
 
         if (!is_array($ids)) {
             $ids = [];
         }
 
-        $ids = array_values(array_filter($ids));
+        return array_values(array_unique(array_filter(array_map('intval', $ids))));
+    }
 
-        if (empty($ids)) {
-            return back()->with('error', 'Sila pilih sekurang-kurangnya satu rekod sewaan.');
+    public function bulkDelete(Request $request)
+    {
+        $ids = $this->selectedIdsFromRequest($request);
+
+        if (count($ids) === 0) {
+            return back()->with('error', 'Sila pilih rekod sewaan yang ingin dipadam.');
         }
 
-        if (!$this->hasColumn('appointments', 'hidden_from_rental_record') && !$this->hasColumn('rental_records', 'hidden_from_rental_record')) {
-            return back()->with('error', 'Column hidden_from_rental_record belum wujud. Sila run SQL yang diberikan dahulu.');
-        }
+        $deleted = $this->hardDeleteAppointments($ids);
 
-        $count = 0;
-
-        if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
-            $count = DB::table('appointments')
-                ->whereIn('id', $ids)
-                ->update([
-                    'hidden_from_rental_record' => true,
-                    'updated_at' => now(),
-                ]);
-        }
-
-        if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
-            DB::table('rental_records')
-                ->whereIn('appointment_id', $ids)
-                ->update([
-                    'hidden_from_rental_record' => true,
-                    'updated_at' => now(),
-                ]);
-        }
-
-        return back()->with('success', $count . ' rekod sewaan telah dipadam daripada paparan Rekod Sewaan sahaja.');
+        return back()->with('success', $deleted . ' rekod sewaan berjaya dipadam terus daripada database. Trend dan jumlah rekod telah dikemaskini.');
     }
 
     public function deleteByYear(Request $request)
     {
-        $year = $request->delete_year ?? null;
+        $year = $request->input('delete_year') ?? $request->input('year');
 
         if (empty($year)) {
             return back()->with('error', 'Sila pilih tahun rekod sewaan yang ingin dipadam.');
         }
 
-        if (!$this->hasColumn('appointments', 'hidden_from_rental_record') && !$this->hasColumn('rental_records', 'hidden_from_rental_record')) {
-            return back()->with('error', 'Column hidden_from_rental_record belum wujud. Sila run SQL yang diberikan dahulu.');
+        if (!$this->hasTable('rental_records') || !$this->hasTable('appointments')) {
+            return back()->with('error', 'Table rekod sewaan tidak lengkap.');
         }
 
-        $dateColumn = $this->hasColumn('appointments', 'pickup_date') ? 'a.pickup_date' : 'a.created_at';
+        $idsQuery = DB::table('rental_records as rr')
+            ->join('appointments as a', 'a.id', '=', 'rr.appointment_id')
+            ->whereYear('a.pickup_date', $year);
 
-        $ids = DB::table('appointments as a')
-            ->leftJoin('rental_records as rr', 'rr.appointment_id', '=', 'a.id')
-            ->whereIn(DB::raw("lower(coalesce(a.status, ''))"), ['completed', 'cancelled'])
-            ->whereYear(DB::raw($dateColumn), (int) $year)
+        if ($this->hasColumn('appointments', 'status')) {
+            $idsQuery->where('a.status', 'Completed');
+        }
+
+        $ids = $idsQuery
             ->pluck('a.id')
+            ->filter()
+            ->unique()
+            ->values()
             ->toArray();
 
-        if (empty($ids)) {
-            return back()->with('error', 'Tiada rekod sewaan untuk tahun ' . $year . '.');
+        if (count($ids) === 0) {
+            return back()->with('error', 'Tiada rekod sewaan dijumpai untuk tahun ' . $year . '.');
         }
 
-        $count = 0;
+        $deleted = $this->hardDeleteAppointments($ids);
 
-        if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
-            $count = DB::table('appointments')
-                ->whereIn('id', $ids)
-                ->update([
-                    'hidden_from_rental_record' => true,
-                    'updated_at' => now(),
-                ]);
-        }
-
-        if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
-            DB::table('rental_records')
-                ->whereIn('appointment_id', $ids)
-                ->update([
-                    'hidden_from_rental_record' => true,
-                    'updated_at' => now(),
-                ]);
-        }
-
-        return back()->with('success', $count . ' rekod sewaan tahun ' . $year . ' telah dipadam daripada paparan Rekod Sewaan sahaja.');
+        return back()->with('success', $deleted . ' rekod sewaan tahun ' . $year . ' berjaya dipadam terus daripada database. Trend telah dikemaskini.');
     }
-
 }
