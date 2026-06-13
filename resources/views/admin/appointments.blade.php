@@ -896,15 +896,24 @@
                                         ? \Carbon\Carbon::parse($appointment->pickup_date)->format('d/m/Y')
                                         : '-';
 
+                                    $statusText = strtolower(trim($appointment->status ?? ''));
+
                                     $statusClass = 'pending';
 
-                                    if ($appointment->status == 'Confirmed') {
+                                    if ($statusText === 'confirmed') {
                                         $statusClass = 'confirmed';
-                                    } elseif ($appointment->status == 'Cancelled') {
+                                    } elseif ($statusText === 'cancelled') {
                                         $statusClass = 'cancelled';
-                                    } elseif ($appointment->status == 'Completed') {
+                                    } elseif ($statusText === 'completed') {
                                         $statusClass = 'completed';
                                     }
+
+                                    /*
+                                        Mark as Completed muncul untuk status Confirmed.
+                                        Ini ikut flow asal:
+                                        Confirmed -> Update Details -> kembali ke Pengurusan Temu Janji -> Mark as Completed.
+                                    */
+                                    $canMarkCompleted = $statusText === 'confirmed';
                                 @endphp
 
                                 <tr class="appointment-row" onclick="toggleRowIfSelectMode(this)">
@@ -954,7 +963,7 @@
                                                 View
                                             </a>
 
-                                            @if($appointment->status == 'Confirmed' && !empty($appointment->has_rental_record))
+                                            @if($canMarkCompleted)
                                                 <a href="/admin/appointments/{{ $appointment->id }}/complete" class="complete-btn">
                                                     Mark as Completed
                                                 </a>

@@ -195,9 +195,9 @@
         }
 
         .note-box {
-            background: #fff7dd;
-            color: #78350f;
-            border: 1px solid #fde68a;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
             border-radius: 16px;
             padding: 13px 15px;
             line-height: 1.5;
@@ -289,6 +289,56 @@
             color: #071e3d;
         }
 
+        .invoice-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            align-items: center;
+        }
+
+        .invoice-current {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #123f84;
+            border-radius: 14px;
+            padding: 11px 13px;
+            font-weight: bold;
+            margin-top: 10px;
+            line-height: 1.4;
+        }
+
+        .invoice-current a {
+            color: #123f84;
+            font-weight: bold;
+        }
+
+        .delete-file-btn {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .upload-file-btn {
+            background: #123f84;
+            color: white;
+        }
+
+        .clear-file-btn {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        .file-delete-notice {
+            display: none;
+            background: #fff7dd;
+            color: #78350f;
+            border: 1px solid #fde68a;
+            border-radius: 14px;
+            padding: 10px 12px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
         @media (max-width: 760px) {
             body { padding: 14px; }
             .topbar { flex-direction: column; align-items: flex-start; gap: 14px; }
@@ -330,6 +380,13 @@
 
     $oldItemIds = old('item_ids');
     $oldQuantities = old('quantities');
+
+    $currentInvoiceFile = $rentalRecord->invoice_file
+        ?? $rentalRecord->invoice_url
+        ?? $rentalRecord->file_url
+        ?? $appointment->invoice_file
+        ?? $appointment->invoice_url
+        ?? null;
 @endphp
 
 <div class="container">
@@ -398,6 +455,7 @@
 
     <form id="recordForm" action="/admin/appointments/{{ $appointment->id }}/record" method="POST" enctype="multipart/form-data">
         @csrf
+        <input type="hidden" name="submit_action" id="submitActionInput" value="update_record">
 
         <div class="card">
             <div class="card-header">
@@ -437,7 +495,49 @@
 
                     <div class="form-row">
                         <label>File Invois / Bukti Bayaran</label>
-                        <input type="file" name="invoice_file" accept=".jpg,.jpeg,.png,.pdf">
+
+                        @if(!empty($currentInvoiceFile))
+                            <div class="invoice-current" id="currentInvoiceBox">
+                                Fail invois semasa telah dimuat naik.
+                                <br>
+                                <a href="{{ $currentInvoiceFile }}" target="_blank">Lihat Invois / Bukti</a>
+                            </div>
+                        @else
+                            <div class="invoice-current" id="currentInvoiceBox">
+                                Tiada fail invois / bukti bayaran dimuat naik.
+                            </div>
+                        @endif
+
+                        <input id="invoiceFileInput" type="file" name="invoice_file" accept=".jpg,.jpeg,.png,.pdf">
+                        <input id="removeInvoiceFileInput" type="hidden" name="remove_invoice_file" value="0">
+
+                        <div class="invoice-actions">
+                            <button
+                                type="button"
+                                class="small-btn upload-file-btn"
+                                onclick="submitInvoiceUpload()"
+                            >
+                                Muat Naik
+                            </button>
+
+                            <button
+                                type="button"
+                                class="small-btn clear-file-btn"
+                                onclick="clearSelectedInvoiceFile()"
+                            >
+                                Buang Pilihan
+                            </button>
+
+                            @if(!empty($currentInvoiceFile))
+                                <button
+                                    type="button"
+                                    class="small-btn delete-file-btn"
+                                    onclick="submitInvoiceDelete()"
+                                >
+                                    Padam Fail
+                                </button>
+                            @endif
+                        </div>
                     </div>
                 </div>
 
@@ -462,6 +562,8 @@
                     Item telah dipadam daripada senarai. Tekan <b>KEMASKINI REKOD</b> untuk simpan perubahan dan sistem akan mengembalikan stok item yang dipadam.
                 </div>
 
+                <div id="removedItemInputs"></div>
+
                 <div class="table-wrapper">
                     <table>
                         <thead>
@@ -477,14 +579,14 @@
                         <tbody id="itemRows">
                             @if(is_array($oldItemIds))
                                 @foreach($oldItemIds as $index => $oldItemId)
-                                    <tr class="item-row">
+                                    <tr class="item-row" data-current-item-id="{{ $oldItemId }}">
                                         <td>
                                             <select name="item_ids[]" required onchange="updateItemInfo(this)">
                                                 <option value="">Pilih item</option>
                                                 @foreach($allItems as $item)
                                                     <option
                                                         value="{{ $item->id }}"
-                                                        data-stock="{{ $item->quantity ?? 0 }}"
+                                                        data-stock="{{ $item->available_for_this_appointment ?? $item->quantity ?? 0 }}"
                                                         data-status="{{ $item->status ?? '-' }}"
                                                         {{ (string) $oldItemId === (string) $item->id ? 'selected' : '' }}
                                                     >
@@ -504,14 +606,14 @@
                                 @endforeach
                             @elseif($appointmentItems->count() > 0)
                                 @foreach($appointmentItems as $appointmentItem)
-                                    <tr class="item-row">
+                                    <tr class="item-row" data-current-item-id="{{ $appointmentItem->item_id ?? '' }}">
                                         <td>
                                             <select name="item_ids[]" required onchange="updateItemInfo(this)">
                                                 <option value="">Pilih item</option>
                                                 @foreach($allItems as $item)
                                                     <option
                                                         value="{{ $item->id }}"
-                                                        data-stock="{{ $item->quantity ?? 0 }}"
+                                                        data-stock="{{ $item->available_for_this_appointment ?? $item->quantity ?? 0 }}"
                                                         data-status="{{ $item->status ?? '-' }}"
                                                         {{ (string) ($appointmentItem->item_id ?? '') === (string) $item->id ? 'selected' : '' }}
                                                     >
@@ -537,7 +639,7 @@
                                             @foreach($allItems as $item)
                                                 <option
                                                     value="{{ $item->id }}"
-                                                    data-stock="{{ $item->quantity ?? 0 }}"
+                                                    data-stock="{{ $item->available_for_this_appointment ?? $item->quantity ?? 0 }}"
                                                     data-status="{{ $item->status ?? '-' }}"
                                                 >
                                                     {{ $item->item_code ? $item->item_code . ' - ' : '' }}{{ $item->name }}
@@ -563,9 +665,9 @@
         </div>
 
         <div class="action-row">
-            <a href="/admin/appointments/{{ $appointment->id }}" class="btn back-btn">Back</a>
+            <a href="/admin/appointments/{{ $appointment->id }}?refresh={{ time() }}" class="btn back-btn">Back</a>
 
-            <button type="submit" class="btn save-btn">
+            <button type="button" class="btn save-btn" onclick="submitRecordUpdate()">
                 KEMASKINI REKOD
             </button>
         </div>
@@ -580,7 +682,7 @@
                 @foreach($allItems as $item)
                     <option
                         value="{{ $item->id }}"
-                        data-stock="{{ $item->quantity ?? 0 }}"
+                        data-stock="{{ $item->available_for_this_appointment ?? $item->quantity ?? 0 }}"
                         data-status="{{ $item->status ?? '-' }}"
                     >
                         {{ $item->item_code ? $item->item_code . ' - ' : '' }}{{ $item->name }}
@@ -643,6 +745,20 @@
             return;
         }
 
+        const currentItemId = row.dataset.currentItemId || '';
+
+        if (currentItemId) {
+            const removedBox = document.getElementById('removedItemInputs');
+
+            if (removedBox) {
+                const hiddenInput = document.createElement('input');
+                hiddenInput.type = 'hidden';
+                hiddenInput.name = 'removed_item_ids[]';
+                hiddenInput.value = currentItemId;
+                removedBox.appendChild(hiddenInput);
+            }
+        }
+
         row.remove();
         hasDeletedItemRow = true;
 
@@ -654,9 +770,61 @@
         alert('Item telah dipadam daripada senarai. Tekan KEMASKINI REKOD untuk simpan perubahan dan kembalikan stok.');
     }
 
+
+    function setSubmitAction(action) {
+        const actionInput = document.getElementById('submitActionInput');
+
+        if (actionInput) {
+            actionInput.value = action;
+        }
+    }
+
+    function submitRecordForm(action) {
+        const form = document.getElementById('recordForm');
+
+        if (!form) {
+            return;
+        }
+
+        setSubmitAction(action);
+        form.requestSubmit();
+    }
+
+    function submitInvoiceUpload() {
+        const fileInput = document.getElementById('invoiceFileInput');
+
+        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+            alert('Sila pilih fail invois / bukti bayaran terlebih dahulu.');
+            return;
+        }
+
+        submitRecordForm('upload_invoice');
+    }
+
+    function submitInvoiceDelete() {
+        const confirmDelete = confirm('Padam fail invois / bukti bayaran lama?');
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        submitRecordForm('delete_invoice');
+    }
+
+    function submitRecordUpdate() {
+        submitRecordForm('update_record');
+    }
+
     const recordForm = document.getElementById('recordForm');
     if (recordForm) {
         recordForm.addEventListener('submit', function (event) {
+            const actionInput = document.getElementById('submitActionInput');
+            const action = actionInput ? actionInput.value : 'update_record';
+
+            if (action === 'upload_invoice' || action === 'delete_invoice') {
+                return;
+            }
+
             const rows = document.querySelectorAll('#itemRows tr');
 
             if (rows.length <= 0) {
@@ -673,6 +841,38 @@
                 }
             }
         });
+    }
+
+    function clearSelectedInvoiceFile() {
+        const fileInput = document.getElementById('invoiceFileInput');
+
+        if (fileInput) {
+            fileInput.value = '';
+        }
+    }
+
+    function markInvoiceFileForDelete() {
+        const confirmDelete = confirm('Padam fail invois / bukti bayaran lama?');
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        const removeInput = document.getElementById('removeInvoiceFileInput');
+        const notice = document.getElementById('fileDeleteNotice');
+        const currentBox = document.getElementById('currentInvoiceBox');
+
+        if (removeInput) {
+            removeInput.value = '1';
+        }
+
+        if (notice) {
+            notice.style.display = 'block';
+        }
+
+        if (currentBox) {
+            currentBox.innerHTML = 'Fail lama akan dipadam selepas rekod disimpan.';
+        }
     }
 
     refreshAllRows();

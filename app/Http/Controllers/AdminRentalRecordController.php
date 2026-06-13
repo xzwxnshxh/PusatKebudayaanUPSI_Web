@@ -224,8 +224,74 @@ class AdminRentalRecordController extends Controller
         return $completedChart;
     }
 
+
+    private function syncCompletedAppointmentsToRentalRecords()
+    {
+        if (!$this->hasTable('appointments') || !$this->hasTable('rental_records')) {
+            return;
+        }
+
+        if (!$this->hasColumn('rental_records', 'appointment_id')) {
+            return;
+        }
+
+        $completedAppointments = DB::table('appointments as a')
+            ->leftJoin('rental_records as rr', 'rr.appointment_id', '=', 'a.id')
+            ->where('a.status', 'Completed')
+            ->whereNull('rr.appointment_id')
+            ->select('a.*')
+            ->get();
+
+        foreach ($completedAppointments as $appointment) {
+            $recordData = [];
+
+            $setRentalColumn = function ($column, $value) use (&$recordData) {
+                if ($this->hasColumn('rental_records', $column)) {
+                    $recordData[$column] = $value;
+                }
+            };
+
+            $setRentalColumn('appointment_id', $appointment->id);
+            $setRentalColumn('client_name', $appointment->client_name ?? null);
+            $setRentalColumn('phone', $appointment->phone ?? $appointment->phone_number ?? null);
+            $setRentalColumn('phone_number', $appointment->phone_number ?? $appointment->phone ?? null);
+            $setRentalColumn('client_type', $appointment->client_type ?? $appointment->user_status ?? null);
+            $setRentalColumn('user_status', $appointment->user_status ?? $appointment->client_type ?? null);
+            $setRentalColumn('matric_no', $appointment->matric_no ?? null);
+            $setRentalColumn('programme', $appointment->programme ?? null);
+            $setRentalColumn('staff_no', $appointment->staff_no ?? null);
+            $setRentalColumn('ptj', $appointment->ptj ?? null);
+            $setRentalColumn('pickup_date', $appointment->pickup_date ?? null);
+            $setRentalColumn('return_date', $appointment->return_date ?? null);
+            $setRentalColumn('actual_return_date', $appointment->actual_return_date ?? $appointment->completed_on ?? null);
+            $setRentalColumn('returned_on', $appointment->returned_on ?? $appointment->actual_return_date ?? $appointment->completed_on ?? null);
+            $setRentalColumn('completed_on', $appointment->completed_on ?? $appointment->actual_return_date ?? null);
+
+            $finalPrice = $appointment->total_price ?? $appointment->price ?? 0;
+
+            $setRentalColumn('total_price', $finalPrice);
+            $setRentalColumn('price', $finalPrice);
+            $setRentalColumn('amount', $finalPrice);
+            $setRentalColumn('payment_status', $appointment->payment_status ?? null);
+            $setRentalColumn('invoice_file', $appointment->invoice_file ?? null);
+            $setRentalColumn('invoice_url', $appointment->invoice_url ?? null);
+            $setRentalColumn('file_url', $appointment->file_url ?? null);
+            $setRentalColumn('receipt_url', $appointment->receipt_url ?? null);
+            $setRentalColumn('admin_note', $appointment->admin_note ?? $appointment->completion_notes ?? null);
+            $setRentalColumn('completion_notes', $appointment->completion_notes ?? $appointment->admin_note ?? null);
+            $setRentalColumn('created_at', now());
+            $setRentalColumn('updated_at', now());
+
+            DB::table('rental_records')->insert($recordData);
+        }
+    }
+
     public function index(Request $request)
     {
+        // Sync hanya untuk appointment yang sudah Completed tetapi belum ada dalam rental_records.
+        // Ini fix supaya Rekod Sewaan dan trend ikut status Completed tanpa ubah design/function lain.
+        $this->syncCompletedAppointmentsToRentalRecords();
+
         $adminName = $this->adminName();
 
         $period = $request->period ?? 'monthly';

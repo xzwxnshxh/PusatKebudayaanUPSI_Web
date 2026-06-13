@@ -851,7 +851,7 @@
             </div>
 
             <div style="background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 14px; border-radius:14px; font-size:13px; font-weight:800; margin-bottom:15px;">
-                Nota: Padam di sini hanya memadam rekod terus daripada database. Data yang dipadam akan hilang daripada senarai, kad ringkasan dan trend.
+                Nota: Padam di sini akan memadam rekod terus daripada database. Data yang dipadam akan hilang daripada senarai, kad ringkasan dan trend.
             </div>
 
             <div class="table-wrapper">

@@ -352,7 +352,9 @@
                 </div>
 
                 <div class="system-title">
-                    <h2>Sistem Sewaan Pusat Kebudayaan UPSI</h2>
+                    <h2>
+                        Sistem Sewaan<br>Pusat Kebudayaan UPSI
+                    </h2>
                     <p>Admin Portal</p>
                 </div>
 

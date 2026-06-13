@@ -892,7 +892,7 @@
                                 class="app-btn app-btn-upload"
                                 {{ $posterCount >= 10 ? 'disabled' : '' }}
                             >
-                                Upload File
+                                Muat Naik File
                             </button>
 
                             <button 
@@ -900,7 +900,7 @@
                                 class="app-btn app-btn-clear"
                                 onclick="clearSelectedPosterFile()"
                             >
-                                Delete Selected File
+                                Padam File
                             </button>
                         </div>
 
@@ -949,7 +949,7 @@
 
                                 <div class="app-btn-row" style="justify-content:center;">
                                     <button type="submit" class="app-btn app-btn-delete">
-                                        Delete Poster Ini
+                                        Padam Poster Ini
                                     </button>
                                 </div>
                             </form>
@@ -975,7 +975,7 @@
 
                         <div class="app-btn-row">
                             <button type="submit" class="app-btn app-btn-upload">
-                                Add Hebahan
+                                Tambah Hebahan
                             </button>
                         </div>
                     </form>
