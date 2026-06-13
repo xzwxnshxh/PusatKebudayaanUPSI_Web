@@ -550,13 +550,21 @@
         ? \Carbon\Carbon::parse($appointment->created_at)->format('d/m/Y')
         : '-';
 
-    $confirmedDate = $appointment->appointment_confirmed_on
-        ? \Carbon\Carbon::parse($appointment->appointment_confirmed_on)->format('d/m/Y')
+    $confirmedRaw = $appointment->appointment_date_confirmed_on
+        ?? $appointment->appointment_confirmed_on
+        ?? null;
+
+    $confirmedDate = $confirmedRaw
+        ? \Carbon\Carbon::parse($confirmedRaw)->format('d/m/Y')
         : '-';
 
-    $confirmedDateInput = $appointment->appointment_confirmed_on
-        ? \Carbon\Carbon::parse($appointment->appointment_confirmed_on)->format('Y-m-d')
+    $pickupDateInput = $appointment->pickup_date
+        ? \Carbon\Carbon::parse($appointment->pickup_date)->format('Y-m-d')
         : now()->format('Y-m-d');
+
+    $expectedReturnDateInput = $appointment->return_date
+        ? \Carbon\Carbon::parse($appointment->return_date)->format('Y-m-d')
+        : '';
 
     $startTimeInput = $appointment->appointment_start_time
         ? \Carbon\Carbon::parse($appointment->appointment_start_time)->format('H:i')
@@ -580,10 +588,14 @@
 
     $purpose = $appointment->purpose ?? $appointment->notes ?? '-';
 
-    $isStudent = strtolower($appointment->client_type ?? '') === 'pelajar';
+    $clientTypeLower = strtolower($appointment->client_type ?? '');
+    $isStudent = $clientTypeLower === 'pelajar';
+    $isStaff = $clientTypeLower === 'staff';
 
     $matricNo = $appointment->matric_no ?? $appointment->no_matrik ?? '-';
     $programme = $appointment->programme ?? $appointment->jurusan ?? '-';
+    $staffNo = $appointment->staff_no ?? $appointment->employee_no ?? '-';
+    $ptj = $appointment->ptj ?? $appointment->pusat_tanggungjawab ?? '-';
 
     $stockDeductedText = !empty($appointment->stock_deducted) ? 'Ya' : 'Tidak';
 
@@ -696,6 +708,18 @@ if (!empty($appointment->completion_notes)) {
                         <div>{{ $programme }}</div>
                     </div>
                 @endif
+
+                @if($isStaff)
+                    <div class="info-box">
+                        <label>Nombor Pekerja</label>
+                        <div>{{ $staffNo }}</div>
+                    </div>
+
+                    <div class="info-box">
+                        <label>Pusat Tanggungjawab (PTJ)</label>
+                        <div>{{ $ptj }}</div>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -784,10 +808,15 @@ if (!empty($appointment->completion_notes)) {
                     <div>{{ $stockDeductedText }}</div>
                 </div>
 
+                <div class="info-box">
+                    <label>Jangkaan Tarikh Pemulangan Barang</label>
+                    <div>{{ $returnDate }}</div>
+                </div>
+
                 @if($appointment->status === 'Completed')
                     <div class="info-box">
-                        <label>Tarikh Pemulangan Barang</label>
-                        <div>{{ $returnDate }}</div>
+                        <label>Tarikh Pemulangan Barang Sebenar</label>
+                        <div>{{ $appointment->completed_on ? \Carbon\Carbon::parse($appointment->completed_on)->format('d/m/Y') : '-' }}</div>
                     </div>
                 @endif
             </div>
@@ -808,18 +837,18 @@ if (!empty($appointment->completion_notes)) {
                         @csrf
 
                         <div class="form-grid">
-                            <div class="form-label">Tarikh Pengesahan Temu Janji</div>
+                            <div class="form-label">Tarikh Temu Janji / Ambil Barang</div>
 
                             <div>
                                 <input 
                                     type="date" 
-                                    name="appointment_confirmed_on" 
-                                    value="{{ old('appointment_confirmed_on', $confirmedDateInput) }}"
+                                    name="pickup_date" 
+                                    value="{{ old('pickup_date', $pickupDateInput) }}"
                                     required
                                 >
 
                                 <div class="help-text">
-                                    Isi tarikh pengesahan temu janji. Tarikh ini akan disimpan dalam rekod temu janji.
+                                    Tarikh asal pelanggan akan dipaparkan di sini. Admin boleh ubah tarikh ini jika perlu.
                                 </div>
                             </div>
 
@@ -844,6 +873,34 @@ if (!empty($appointment->completion_notes)) {
 
                                 <div class="help-text">
                                     Isi masa mula dan masa tamat temu janji, contohnya 10:00 AM hingga 12:00 PM.
+                                </div>
+                            </div>
+
+                            <div class="form-label">Jangkaan Tarikh Pemulangan Barang</div>
+
+                            <div>
+                                <input 
+                                    type="date" 
+                                    name="return_date" 
+                                    value="{{ old('return_date', $expectedReturnDateInput) }}"
+                                >
+
+                                <div class="help-text">
+                                    Jika dikosongkan, sistem akan kira automatik minimum 3 hari bekerja daripada tarikh ambil barang.
+                                </div>
+                            </div>
+
+                            <div class="form-label">Tarikh Disahkan Admin</div>
+
+                            <div>
+                                <input 
+                                    type="text" 
+                                    value="Akan disimpan automatik pada tarikh admin tekan Sahkan Temu Janji"
+                                    disabled
+                                >
+
+                                <div class="help-text">
+                                    Tarikh ini akan dipaparkan sebagai Tarikh Disahkan Admin di maklumat temu janji.
                                 </div>
                             </div>
                         </div>

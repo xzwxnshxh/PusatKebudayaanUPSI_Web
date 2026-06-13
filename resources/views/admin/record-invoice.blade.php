@@ -326,7 +326,7 @@
                 </div>
 
                 <div class="info-box">
-                    <label>Tarikh Pemulangan Barang</label>
+                    <label>Jangkaan Tarikh Pemulangan Barang</label>
                     <div>{{ $returnDate }}</div>
                 </div>
 

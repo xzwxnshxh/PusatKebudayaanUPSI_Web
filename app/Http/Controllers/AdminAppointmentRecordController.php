@@ -170,13 +170,31 @@ class AdminAppointmentRecordController extends Controller
             $selectColumns[] = DB::raw("null as programme");
         }
 
+        if ($this->hasColumn('appointments', 'staff_no')) {
+            $selectColumns[] = 'a.staff_no';
+        } elseif ($this->hasColumn('appointments', 'employee_no')) {
+            $selectColumns[] = 'a.employee_no as staff_no';
+        } else {
+            $selectColumns[] = DB::raw("null as staff_no");
+        }
+
+        if ($this->hasColumn('appointments', 'ptj')) {
+            $selectColumns[] = 'a.ptj';
+        } elseif ($this->hasColumn('appointments', 'pusat_tanggungjawab')) {
+            $selectColumns[] = 'a.pusat_tanggungjawab as ptj';
+        } else {
+            $selectColumns[] = DB::raw("null as ptj");
+        }
+
         if ($this->hasColumn('appointments', 'pickup_date')) {
             $selectColumns[] = 'a.pickup_date';
         } else {
             $selectColumns[] = DB::raw("null as pickup_date");
         }
 
-        if ($this->hasColumn('appointments', 'appointment_confirmed_on')) {
+        if ($this->hasColumn('appointments', 'appointment_date_confirmed_on')) {
+            $selectColumns[] = 'a.appointment_date_confirmed_on as appointment_confirmed_on';
+        } elseif ($this->hasColumn('appointments', 'appointment_confirmed_on')) {
             $selectColumns[] = 'a.appointment_confirmed_on';
         } else {
             $selectColumns[] = DB::raw("null as appointment_confirmed_on");

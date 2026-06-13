@@ -58,80 +58,175 @@ Route::post('/api/appointments', function (Request $request) {
         'customer_type' => ['required', 'string'],
         'appointment_date' => ['required', 'date'],
         'appointment_time' => ['required', 'string'],
+        'matric_no' => ['nullable', 'string'],
+        'course' => ['nullable', 'string'],
+        'staff_no' => ['nullable', 'string'],
+        'ptj' => ['nullable', 'string'],
+        'user_email' => ['nullable', 'email'],
     ]);
+
+    $calculateExpectedReturnDate = function ($pickupDate) {
+        $date = \Carbon\Carbon::parse($pickupDate)->startOfDay();
+        $workingDays = 0;
+
+        while ($workingDays < 3) {
+            if (!$date->isWeekend()) {
+                $workingDays++;
+            }
+
+            if ($workingDays < 3) {
+                $date->addDay();
+            }
+        }
+
+        return $date->toDateString();
+    };
 
     $quantity = (int) $request->input('quantity', 1);
     $itemId = $request->input('item_id');
 
-    $item = null;
-    if ($itemId && Schema::hasTable('items')) {
-        $item = DB::table('items')->where('id', $itemId)->first();
-    }
+    DB::beginTransaction();
 
-    $price = 0;
+    try {
+        $item = null;
 
-    if ($item) {
-        foreach (['price', 'rental_price', 'harga', 'harga_sewaan'] as $priceColumn) {
-            if (isset($item->$priceColumn) && is_numeric($item->$priceColumn)) {
-                $price = (float) $item->$priceColumn;
-                break;
+        if ($itemId && Schema::hasTable('items')) {
+            $item = DB::table('items')->where('id', $itemId)->lockForUpdate()->first();
+        }
+
+        if ($item) {
+            if (($item->status ?? '') === 'Under Maintenance') {
+                DB::rollBack();
+
+                return response()->json([
+                    'message' => 'Barang sedang dalam penyelenggaraan.'
+                ], 422);
+            }
+
+            if ((int) ($item->quantity ?? 0) < $quantity) {
+                DB::rollBack();
+
+                return response()->json([
+                    'message' => 'Stok barang tidak mencukupi.'
+                ], 422);
             }
         }
-    }
 
-    $totalPrice = $price * $quantity;
+        $price = 0;
 
-    $appointmentData = [];
-
-    $set = function (array $columns, $value) use (&$appointmentData) {
-        foreach ($columns as $column) {
-            if (Schema::hasColumn('appointments', $column)) {
-                $appointmentData[$column] = $value;
+        if ($item) {
+            foreach (['price', 'rental_price', 'harga', 'harga_sewaan'] as $priceColumn) {
+                if (isset($item->$priceColumn) && is_numeric($item->$priceColumn)) {
+                    $price = (float) $item->$priceColumn;
+                    break;
+                }
             }
         }
-    };
 
-    $set(['item_id', 'barang_id'], $itemId);
-    $set(['item_name', 'barang', 'nama_barang'], $request->input('item_name'));
-    $set(['category', 'kategori'], $request->input('category'));
-    $set(['quantity', 'kuantiti'], $quantity);
+        $totalPrice = $price * $quantity;
 
-    $set(['customer_name', 'nama_pelanggan', 'name'], $request->input('customer_name'));
-    $set(['phone_number', 'phone', 'nombor_telefon', 'no_telefon'], $request->input('phone_number'));
-    $set(['customer_type', 'jenis_pelanggan'], $request->input('customer_type'));
-    $set(['matric_no', 'no_matrik', 'student_id'], $request->input('matric_no'));
-    $set(['course', 'jurusan', 'jabatan'], $request->input('course'));
+        $appointmentData = [];
 
-    $set(['appointment_date', 'tarikh_temu_janji', 'date'], $request->input('appointment_date'));
-    $set(['appointment_time', 'masa_temu_janji', 'time'], $request->input('appointment_time'));
+        $set = function (array $columns, $value) use (&$appointmentData) {
+            foreach ($columns as $column) {
+                if (Schema::hasColumn('appointments', $column)) {
+                    $appointmentData[$column] = $value;
+                }
+            }
+        };
 
-    $set(['user_email', 'email'], $request->input('user_email'));
+        $appointmentDate = $request->input('appointment_date');
+        $appointmentTime = $request->input('appointment_time');
+        $returnDate = $calculateExpectedReturnDate($appointmentDate);
 
-    $set(['status', 'appointment_status'], 'Pending');
-    $set(['payment_status', 'status_bayaran'], 'UNPAID');
-    $set(['total_price', 'jumlah_harga', 'amount', 'total'], $totalPrice);
+        $timeParts = preg_split('/\s*-\s*/', $appointmentTime);
+        $startTime = $timeParts[0] ?? null;
+        $endTime = $timeParts[1] ?? null;
 
-    if (Schema::hasColumn('appointments', 'created_at')) {
-        $appointmentData['created_at'] = now();
-    }
+        $set(['item_id', 'barang_id'], $itemId);
+        $set(['item_name', 'barang', 'nama_barang'], $request->input('item_name'));
+        $set(['category', 'kategori'], $request->input('category'));
+        $set(['quantity', 'kuantiti'], $quantity);
 
-    if (Schema::hasColumn('appointments', 'updated_at')) {
-        $appointmentData['updated_at'] = now();
-    }
+        $set(['client_name', 'customer_name', 'nama_pelanggan', 'name'], $request->input('customer_name'));
+        $set(['phone_number', 'phone', 'nombor_telefon', 'no_telefon'], $request->input('phone_number'));
+        $set(['client_type', 'customer_type', 'jenis_pelanggan'], $request->input('customer_type'));
+        $set(['matric_no', 'no_matrik', 'student_id'], $request->input('matric_no'));
+        $set(['programme', 'course', 'jurusan', 'jabatan'], $request->input('course'));
+        $set(['staff_no', 'employee_no', 'nombor_pekerja'], $request->input('staff_no'));
+        $set(['ptj', 'pusat_tanggungjawab'], $request->input('ptj'));
 
-    if (empty($appointmentData)) {
+        $set(['pickup_date', 'appointment_date', 'tarikh_temu_janji', 'date'], $appointmentDate);
+        $set(['appointment_time', 'masa_temu_janji', 'time'], $appointmentTime);
+        $set(['appointment_start_time'], $startTime);
+        $set(['appointment_end_time'], $endTime);
+        $set(['return_date', 'expected_return_date'], $returnDate);
+
+        $set(['user_email', 'email'], $request->input('user_email'));
+
+        $set(['status', 'appointment_status'], 'Pending');
+        $set(['payment_status', 'status_bayaran'], 'UNPAID');
+        $set(['total_price', 'jumlah_harga', 'amount', 'total'], $totalPrice);
+
+        if (Schema::hasColumn('appointments', 'stock_deducted')) {
+            $appointmentData['stock_deducted'] = false;
+        }
+
+        if (Schema::hasColumn('appointments', 'created_at')) {
+            $appointmentData['created_at'] = now();
+        }
+
+        if (Schema::hasColumn('appointments', 'updated_at')) {
+            $appointmentData['updated_at'] = now();
+        }
+
+        if (empty($appointmentData)) {
+            DB::rollBack();
+
+            return response()->json([
+                'message' => 'Tiada column yang sesuai dijumpai dalam table appointments.'
+            ], 500);
+        }
+
+        $appointmentId = DB::table('appointments')->insertGetId($appointmentData);
+
+        if ($itemId && Schema::hasTable('appointment_items')) {
+            $appointmentItemData = [
+                'appointment_id' => $appointmentId,
+                'item_id' => $itemId,
+                'quantity' => $quantity,
+            ];
+
+            if (Schema::hasColumn('appointment_items', 'returned_quantity')) {
+                $appointmentItemData['returned_quantity'] = 0;
+            }
+
+            if (Schema::hasColumn('appointment_items', 'created_at')) {
+                $appointmentItemData['created_at'] = now();
+            }
+
+            if (Schema::hasColumn('appointment_items', 'updated_at')) {
+                $appointmentItemData['updated_at'] = now();
+            }
+
+            DB::table('appointment_items')->insert($appointmentItemData);
+        }
+
+        DB::commit();
+
         return response()->json([
-            'message' => 'Tiada column yang sesuai dijumpai dalam table appointments.'
+            'message' => 'Appointment berjaya dihantar.',
+            'id' => $appointmentId,
+            'data' => $appointmentData
+        ], 201);
+    } catch (\Exception $e) {
+        DB::rollBack();
+
+        return response()->json([
+            'message' => 'Gagal menghantar appointment.',
+            'error' => $e->getMessage(),
         ], 500);
     }
-
-    $appointmentId = DB::table('appointments')->insertGetId($appointmentData);
-
-    return response()->json([
-        'message' => 'Appointment berjaya dihantar.',
-        'id' => $appointmentId,
-        'data' => $appointmentData
-    ], 201);
 })->withoutMiddleware([
     \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
     \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,

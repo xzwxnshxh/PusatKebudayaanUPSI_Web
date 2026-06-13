@@ -6,39 +6,36 @@
     <title>Kemaskini Rekod Sewaan</title>
 
     <style>
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
             font-family: Arial, sans-serif;
             background: #eef3fb;
             color: #111827;
-            padding: 20px;
+            padding: 22px;
         }
 
         .container {
-            max-width: 1080px;
+            max-width: 1120px;
             margin: 0 auto;
         }
 
         .topbar {
             background: white;
-            border-radius: 20px;
-            padding: 20px 26px;
+            border-radius: 22px;
+            padding: 22px 26px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
             margin-bottom: 22px;
         }
 
         .topbar h1 {
             margin: 0;
             color: #123f84;
-            font-size: 30px;
-            line-height: 1.2;
+            font-size: 31px;
         }
 
         .topbar p {
@@ -69,51 +66,69 @@
             background: #fee2e2;
             color: #991b1b;
             padding: 14px 16px;
-            border-radius: 13px;
+            border-radius: 14px;
             margin-bottom: 18px;
             font-weight: bold;
             line-height: 1.5;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-success {
+            background: #dcfce7;
+            color: #166534;
+            padding: 14px 16px;
+            border-radius: 14px;
+            margin-bottom: 18px;
+            font-weight: bold;
+            line-height: 1.5;
+            border: 1px solid #bbf7d0;
         }
 
         .card {
             background: white;
-            border-radius: 20px;
-            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07);
+            border-radius: 22px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
             border: 1px solid #e5e7eb;
             overflow: hidden;
-            margin-bottom: 20px;
+            margin-bottom: 22px;
         }
 
         .card-header {
+            padding: 18px 24px;
             background: #f8fafc;
-            padding: 16px 22px;
             border-bottom: 1px solid #e5e7eb;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 12px;
         }
 
         .card-header h2 {
             margin: 0;
             color: #123f84;
-            font-size: 23px;
+            font-size: 22px;
         }
 
         .card-header span {
             color: #64748b;
-            font-weight: bold;
             font-size: 13px;
+            font-weight: bold;
         }
 
         .card-body {
-            padding: 22px;
+            padding: 22px 24px;
         }
 
         .info-grid {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 18px 32px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .info-box {
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
+            border-radius: 16px;
+            padding: 14px 16px;
         }
 
         .info-box label {
@@ -122,307 +137,186 @@
             font-size: 12px;
             font-weight: bold;
             text-transform: uppercase;
-            letter-spacing: 0.4px;
-            margin-bottom: 6px;
+            margin-bottom: 7px;
         }
 
         .info-box div {
-            color: #0f172a;
+            color: #111827;
             font-size: 15px;
-            font-weight: 800;
-            line-height: 1.45;
+            font-weight: bold;
+            line-height: 1.35;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .form-row {
+            margin-bottom: 16px;
+        }
+
+        .form-row label {
+            display: block;
+            color: #334155;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            border-radius: 14px;
+            padding: 13px 14px;
+            font-size: 14px;
+            outline: none;
+            color: #111827;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: #d8aa2b;
+            background: white;
+        }
+
+        .note-box {
+            background: #fff7dd;
+            color: #78350f;
+            border: 1px solid #fde68a;
+            border-radius: 16px;
+            padding: 13px 15px;
+            line-height: 1.5;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 16px;
+            text-align: justify;
         }
 
         .table-wrapper {
-            width: 100%;
             overflow-x: auto;
-            border-radius: 14px;
         }
 
         table {
             width: 100%;
-            min-width: 760px;
             border-collapse: collapse;
+            min-width: 900px;
         }
 
         th {
             background: #123f84;
             color: white;
-            padding: 12px 13px;
             text-align: left;
+            padding: 13px 12px;
             font-size: 13px;
-            white-space: nowrap;
         }
 
         td {
-            padding: 11px 13px;
+            padding: 12px;
             border-bottom: 1px solid #e5e7eb;
-            font-size: 13px;
-            color: #334155;
             vertical-align: middle;
-            line-height: 1.35;
-        }
-
-        .notice-box {
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            color: #334155;
-            padding: 14px 16px;
-            border-radius: 13px;
-            font-weight: bold;
-            line-height: 1.55;
-            margin-bottom: 22px;
             font-size: 14px;
         }
 
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 20px 24px;
+        .item-row select {
+            min-width: 260px;
         }
 
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+        .qty-input {
+            max-width: 120px;
         }
 
-        .form-group.full {
-            grid-column: 1 / -1;
-        }
-
-        label {
-            font-weight: bold;
-            color: #0f172a;
-            font-size: 14px;
-        }
-
-        input,
-        select,
-        textarea {
-            width: 100%;
-            border: 1px solid #cbd5e1;
-            border-radius: 13px;
-            padding: 13px 14px;
-            font-size: 14px;
-            outline: none;
-            background: white;
-        }
-
-        textarea {
-            min-height: 120px;
-            resize: vertical;
-            line-height: 1.5;
-        }
-
-        input:focus,
-        select:focus,
-        textarea:focus {
-            border-color: #123f84;
-            box-shadow: 0 0 0 3px rgba(18, 63, 132, 0.12);
-        }
-
-        .price-input {
-            display: flex;
-            align-items: center;
-            border: 1px solid #cbd5e1;
-            border-radius: 13px;
-            overflow: hidden;
-            background: white;
-        }
-
-        .price-input span {
-            padding: 0 14px;
-            font-weight: bold;
-            color: #64748b;
-            background: #f8fafc;
-            height: 46px;
-            display: flex;
-            align-items: center;
-            border-right: 1px solid #e5e7eb;
-        }
-
-        .price-input input {
+        .small-btn {
             border: none;
-            border-radius: 0;
-            box-shadow: none;
+            border-radius: 999px;
+            padding: 10px 14px;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
         }
 
-        .help-text {
-            color: #64748b;
-            font-size: 12px;
-            line-height: 1.45;
-        }
-
-        .file-row {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-        }
-
-        .file-row input {
-            flex: 1;
-        }
-
-        .upload-label {
+        .add-btn {
             background: #123f84;
             color: white;
-            padding: 13px 18px;
-            border-radius: 13px;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-            font-size: 14px;
+            margin-top: 14px;
         }
 
-        .file-preview-box {
-            margin-top: 12px;
-            background: #f8fafc;
-            border: 1px dashed #cbd5e1;
-            border-radius: 14px;
-            padding: 14px;
-            display: none;
+        .remove-btn {
+            background: #fee2e2;
+            color: #991b1b;
         }
 
-        .file-preview-box.active {
-            display: block;
-        }
-
-        .file-preview-title {
-            font-weight: bold;
-            color: #123f84;
-            margin-bottom: 8px;
-        }
-
-        .file-preview-name {
-            font-weight: bold;
-            color: #0f172a;
-            margin-bottom: 10px;
-        }
-
-        .file-preview-box img {
-            max-width: 230px;
-            max-height: 160px;
-            border-radius: 12px;
-            display: block;
-            border: 1px solid #e5e7eb;
-            object-fit: cover;
-            margin-bottom: 12px;
-        }
-
-        .file-link {
-            display: inline-block;
-            background: #475569;
-            color: white;
-            text-decoration: none;
-            font-weight: bold;
-            padding: 9px 12px;
-            border-radius: 10px;
-            margin-top: 8px;
-        }
-
-        .delete-file-btn {
-            border: none;
-            background: #dc2626;
-            color: white;
-            padding: 9px 12px;
-            border-radius: 10px;
-            font-weight: bold;
-            cursor: pointer;
-            font-size: 13px;
-        }
-
-        .button-row {
+        .action-row {
             display: flex;
             justify-content: flex-end;
-            gap: 14px;
-            margin-top: 26px;
+            gap: 12px;
+            margin-top: 22px;
             flex-wrap: wrap;
         }
 
-        .save-btn {
-            background: #f59e0b;
-            color: white;
+        .btn {
             border: none;
-            padding: 15px 28px;
-            border-radius: 14px;
+            border-radius: 999px;
+            padding: 14px 22px;
             font-weight: bold;
-            font-size: 15px;
+            text-decoration: none;
             cursor: pointer;
-        }
-
-        .save-btn:hover {
-            background: #d97706;
+            font-size: 14px;
         }
 
         .back-btn {
             background: #e5e7eb;
             color: #111827;
-            text-decoration: none;
-            padding: 15px 28px;
-            border-radius: 14px;
-            font-weight: bold;
-            font-size: 15px;
         }
 
-        .back-btn:hover {
-            background: #d1d5db;
+        .save-btn {
+            background: #d8aa2b;
+            color: #071e3d;
         }
 
-        @media(max-width: 800px) {
-            body {
-                padding: 14px;
-            }
-
-            .topbar,
-            .card-header {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .info-grid,
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .file-row {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .button-row {
-                flex-direction: column;
-            }
-
-            .save-btn,
-            .back-btn {
-                width: 100%;
-                text-align: center;
-            }
+        @media (max-width: 760px) {
+            body { padding: 14px; }
+            .topbar { flex-direction: column; align-items: flex-start; gap: 14px; }
+            .info-grid, .form-grid { grid-template-columns: 1fr; }
+            .action-row { flex-direction: column; }
+            .btn { width: 100%; text-align: center; }
         }
     </style>
 </head>
 
 <body>
-
 @php
     $phone = $appointment->phone_number ?? $appointment->phone ?? '-';
 
-    $appointmentDate = $appointment->pickup_date
+    $pickupDate = !empty($appointment->pickup_date)
         ? \Carbon\Carbon::parse($appointment->pickup_date)->format('d/m/Y')
         : '-';
 
-    $returnDateValue = old('return_date', $rentalRecord->return_date ?? $appointment->return_date ?? '');
+    $pickupDateInput = !empty($appointment->pickup_date)
+        ? \Carbon\Carbon::parse($appointment->pickup_date)->format('Y-m-d')
+        : date('Y-m-d');
 
-    $invoiceFile = $rentalRecord->invoice_file ?? null;
-    $invoiceExtension = $invoiceFile ? strtolower(pathinfo(parse_url($invoiceFile, PHP_URL_PATH), PATHINFO_EXTENSION)) : '';
-    $isInvoiceImage = in_array($invoiceExtension, ['jpg', 'jpeg', 'png', 'webp']);
+    $returnDateInput = old(
+        'return_date',
+        !empty($appointment->return_date)
+            ? \Carbon\Carbon::parse($appointment->return_date)->format('Y-m-d')
+            : date('Y-m-d')
+    );
 
-    $adminNotesValue = old('admin_notes', $rentalRecord->admin_notes ?? '');
+    $startTime = !empty($appointment->appointment_start_time)
+        ? \Carbon\Carbon::parse($appointment->appointment_start_time)->format('h:i A')
+        : '-';
 
-    $isStudent = strtolower($appointment->client_type ?? '') === 'pelajar';
-    $matricNo = $appointment->matric_no ?? $appointment->no_matrik ?? '-';
-    $programme = $appointment->programme ?? $appointment->jurusan ?? '-';
+    $endTime = !empty($appointment->appointment_end_time)
+        ? \Carbon\Carbon::parse($appointment->appointment_end_time)->format('h:i A')
+        : '-';
+
+    $timeDisplay = ($startTime === '-' && $endTime === '-') ? '-' : $startTime . ' - ' . $endTime;
+
+    $oldItemIds = old('item_ids');
+    $oldQuantities = old('quantities');
 @endphp
 
 <div class="container">
@@ -430,7 +324,7 @@
     <div class="topbar">
         <div>
             <h1>Kemaskini Rekod Sewaan</h1>
-            <p>Isi maklumat harga, bayaran, tarikh pemulangan, file invois/bukti dan catatan admin.</p>
+            <p>Kemaskini bayaran, invois, jangkaan tarikh pemulangan serta barang yang disewa.</p>
         </div>
 
         <div class="admin-box">
@@ -438,6 +332,14 @@
             <div class="admin-icon">👨‍💼</div>
         </div>
     </div>
+
+    @if(session('success'))
+        <div class="alert-success">{{ session('success') }}</div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert-error">{{ session('error') }}</div>
+    @endif
 
     @if($errors->any())
         <div class="alert-error">
@@ -452,8 +354,8 @@
 
     <div class="card">
         <div class="card-header">
-            <h2>Maklumat Pelanggan</h2>
-            <span>Customer Information</span>
+            <h2>Maklumat Temu Janji</h2>
+            <span>Appointment Information</span>
         </div>
 
         <div class="card-body">
@@ -469,72 +371,14 @@
                 </div>
 
                 <div class="info-box">
-                    <label>Jenis Pelanggan</label>
-                    <div>{{ $appointment->client_type ?? '-' }}</div>
+                    <label>Tarikh Temu Janji / Ambil Barang</label>
+                    <div>{{ $pickupDate }}</div>
                 </div>
 
                 <div class="info-box">
-                    <label>Tarikh Temu Janji</label>
-                    <div>{{ $appointmentDate }}</div>
+                    <label>Masa Temu Janji</label>
+                    <div>{{ $timeDisplay }}</div>
                 </div>
-
-                @if($isStudent)
-                    <div class="info-box">
-                        <label>No. Matrik</label>
-                        <div>{{ $matricNo }}</div>
-                    </div>
-
-                    <div class="info-box">
-                        <label>Jurusan</label>
-                        <div>{{ $programme }}</div>
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="card-header">
-            <h2>Maklumat Barang Disewa</h2>
-            <span>Item Information</span>
-        </div>
-
-        <div class="card-body">
-            <div class="table-wrapper">
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width:80px;">No.</th>
-                            <th>Nama Barang</th>
-                            <th>Kategori</th>
-                            <th style="width:140px;">Kuantiti</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        @forelse($appointmentItems as $item)
-                            <tr>
-                                <td>{{ $loop->iteration }}</td>
-
-                                <td>
-                                    <strong style="color:#123f84;">
-                                        {{ $item->item_name ?? '-' }}
-                                    </strong>
-                                </td>
-
-                                <td>{{ $item->category_name ?? '-' }}</td>
-
-                                <td>{{ $item->quantity ?? 0 }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" style="text-align:center; color:#64748b; padding:22px;">
-                                    Tiada barang ditemui.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
             </div>
         </div>
     </div>
@@ -544,156 +388,234 @@
 
         <div class="card">
             <div class="card-header">
-                <h2>Rekod Sewaan dan Catatan Admin</h2>
-                <span>Rental Record</span>
+                <h2>Rekod Sewaan dan Bayaran</h2>
+                <span>Rental Record & Payment</span>
             </div>
 
             <div class="card-body">
-                <div class="notice-box">
-                    Bahagian ini digunakan untuk menyimpan jumlah harga, status bayaran, tarikh pemulangan, file invois/bukti dan catatan admin sebagai rekod sewaan pelanggan.
-                </div>
-
                 <div class="form-grid">
-
-                    <div class="form-group">
-                        <label>Jumlah Harga</label>
-
-                        <div class="price-input">
-                            <span>RM</span>
-                            <input 
-                                type="number" 
-                                name="total_price" 
-                                step="0.01" 
-                                min="0"
-                                placeholder="Contoh: 150.00"
-                                value="{{ old('total_price', $rentalRecord->total_price ?? '') }}"
-                                required
-                            >
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Status Bayaran</label>
-
-                        <select name="payment_status" required>
-                            <option value="PAID" {{ old('payment_status', $rentalRecord->payment_status ?? 'PAID') == 'PAID' ? 'selected' : '' }}>PAID</option>
-                            <option value="UNPAID" {{ old('payment_status', $rentalRecord->payment_status ?? '') == 'UNPAID' ? 'selected' : '' }}>UNPAID</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Tarikh Pemulangan Barang</label>
-
-                        <input 
-                            type="date" 
-                            name="return_date" 
-                            value="{{ $returnDateValue }}"
+                    <div class="form-row">
+                        <label>Jumlah Bayaran (RM)</label>
+                        <input
+                            type="number"
+                            name="total_price"
+                            min="0"
+                            step="0.01"
+                            value="{{ old('total_price', $rentalRecord->total_price ?? $appointment->total_price ?? $appointment->price ?? 0) }}"
                             required
                         >
                     </div>
 
-                    <div class="form-group">
-                        <label>File Invois / Bukti</label>
-
-                        <div class="file-row">
-                            <input 
-                                id="invoiceFileInput"
-                                type="file" 
-                                name="invoice_file" 
-                                accept=".jpg,.jpeg,.png,.pdf,.webp"
-                            >
-                        </div>
-
-                        <div class="help-text">
-                            Format dibenarkan: JPG, PNG, WEBP atau PDF. Maksimum 5MB.
-                        </div>
-
-                        <div id="selectedFilePreview" class="file-preview-box">
-                            <div class="file-preview-title">File Invois Dipilih:</div>
-                            <div id="selectedFileName" class="file-preview-name"></div>
-                            <img id="selectedImagePreview" src="" alt="Preview Invois" style="display:none;">
-                            <button type="button" class="delete-file-btn" onclick="deleteSelectedFile()">Delete File</button>
-                        </div>
-
-                        @if($invoiceFile)
-                            <div class="file-preview-box active" id="currentFilePreview">
-                                <div class="file-preview-title">File semasa:</div>
-
-                                <a href="{{ $invoiceFile }}" target="_blank" class="file-link">
-                                    Buka File Invois/Bukti
-                                </a>
-
-                                @if($isInvoiceImage)
-                                    <img src="{{ $invoiceFile }}" alt="Preview Invois">
-                                @endif
-                            </div>
-                        @endif
+                    <div class="form-row">
+                        <label>Status Bayaran</label>
+                        <select name="payment_status" required>
+                            @php
+                                $paymentStatus = old('payment_status', $rentalRecord->payment_status ?? $appointment->payment_status ?? 'UNPAID');
+                            @endphp
+                            <option value="UNPAID" {{ $paymentStatus == 'UNPAID' ? 'selected' : '' }}>UNPAID</option>
+                            <option value="PAID" {{ $paymentStatus == 'PAID' ? 'selected' : '' }}>PAID</option>
+                        </select>
                     </div>
 
+                    <div class="form-row">
+                        <label>Jangkaan Tarikh Pemulangan Barang</label>
+                        <input type="date" name="return_date" value="{{ $returnDateInput }}" required>
+                    </div>
 
+                    <div class="form-row">
+                        <label>File Invois / Bukti Bayaran</label>
+                        <input type="file" name="invoice_file" accept=".jpg,.jpeg,.png,.pdf">
+                    </div>
                 </div>
 
-                <div class="button-row">
-                    <a href="/admin/appointments/{{ $appointment->id }}" class="back-btn">
-                        Back
-                    </a>
-
-                    <button 
-                        type="submit" 
-                        class="save-btn"
-                        onclick="return confirm('Adakah anda pasti mahu kemaskini rekod sewaan ini?');"
-                    >
-                        KEMASKINI REKOD
-                    </button>
+                <div class="note-box">
+                    Nota: Tarikh ini ialah jangkaan tarikh pemulangan barang. Tarikh pemulangan sebenar hanya akan diisi apabila admin menekan Mark as Completed.
                 </div>
             </div>
         </div>
-    </form>
 
+        <div class="card">
+            <div class="card-header">
+                <h2>Senarai Barang Disewa</h2>
+                <span>Item & Quantity</span>
+            </div>
+
+            <div class="card-body">
+                <div class="note-box">
+                    Jika pelanggan menambah barang atau mengubah kuantiti, kemaskini di sini. Sistem akan memulangkan stok lama dahulu, kemudian menolak stok baharu mengikut senarai terkini.
+                </div>
+
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Kuantiti Disewa</th>
+                                <th>Stok Sedia Ada</th>
+                                <th>Status</th>
+                                <th>Tindakan</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="itemRows">
+                            @if(is_array($oldItemIds))
+                                @foreach($oldItemIds as $index => $oldItemId)
+                                    <tr class="item-row">
+                                        <td>
+                                            <select name="item_ids[]" required onchange="updateItemInfo(this)">
+                                                <option value="">Pilih item</option>
+                                                @foreach($allItems as $item)
+                                                    <option
+                                                        value="{{ $item->id }}"
+                                                        data-stock="{{ $item->quantity ?? 0 }}"
+                                                        data-status="{{ $item->status ?? '-' }}"
+                                                        {{ (string) $oldItemId === (string) $item->id ? 'selected' : '' }}
+                                                    >
+                                                        {{ $item->item_code ? $item->item_code . ' - ' : '' }}{{ $item->name }}
+                                                        ({{ $item->category_name ?? '-' }})
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input class="qty-input" type="number" name="quantities[]" min="1" value="{{ $oldQuantities[$index] ?? 1 }}" required>
+                                        </td>
+                                        <td class="stock-cell">-</td>
+                                        <td class="status-cell">-</td>
+                                        <td><button type="button" class="small-btn remove-btn" onclick="removeItemRow(this)">Padam</button></td>
+                                    </tr>
+                                @endforeach
+                            @elseif($appointmentItems->count() > 0)
+                                @foreach($appointmentItems as $appointmentItem)
+                                    <tr class="item-row">
+                                        <td>
+                                            <select name="item_ids[]" required onchange="updateItemInfo(this)">
+                                                <option value="">Pilih item</option>
+                                                @foreach($allItems as $item)
+                                                    <option
+                                                        value="{{ $item->id }}"
+                                                        data-stock="{{ $item->quantity ?? 0 }}"
+                                                        data-status="{{ $item->status ?? '-' }}"
+                                                        {{ (string) ($appointmentItem->item_id ?? '') === (string) $item->id ? 'selected' : '' }}
+                                                    >
+                                                        {{ $item->item_code ? $item->item_code . ' - ' : '' }}{{ $item->name }}
+                                                        ({{ $item->category_name ?? '-' }})
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input class="qty-input" type="number" name="quantities[]" min="1" value="{{ $appointmentItem->quantity ?? 1 }}" required>
+                                        </td>
+                                        <td class="stock-cell">-</td>
+                                        <td class="status-cell">-</td>
+                                        <td><button type="button" class="small-btn remove-btn" onclick="removeItemRow(this)">Padam</button></td>
+                                    </tr>
+                                @endforeach
+                            @else
+                                <tr class="item-row">
+                                    <td>
+                                        <select name="item_ids[]" required onchange="updateItemInfo(this)">
+                                            <option value="">Pilih item</option>
+                                            @foreach($allItems as $item)
+                                                <option
+                                                    value="{{ $item->id }}"
+                                                    data-stock="{{ $item->quantity ?? 0 }}"
+                                                    data-status="{{ $item->status ?? '-' }}"
+                                                >
+                                                    {{ $item->item_code ? $item->item_code . ' - ' : '' }}{{ $item->name }}
+                                                    ({{ $item->category_name ?? '-' }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input class="qty-input" type="number" name="quantities[]" min="1" value="1" required>
+                                    </td>
+                                    <td class="stock-cell">-</td>
+                                    <td class="status-cell">-</td>
+                                    <td><button type="button" class="small-btn remove-btn" onclick="removeItemRow(this)">Padam</button></td>
+                                </tr>
+                            @endif
+                        </tbody>
+                    </table>
+                </div>
+
+                <button type="button" class="small-btn add-btn" onclick="addItemRow()">+ Tambah Item</button>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <a href="/admin/appointments/{{ $appointment->id }}" class="btn back-btn">Back</a>
+
+            <button type="submit" class="btn save-btn">
+                KEMASKINI REKOD
+            </button>
+        </div>
+    </form>
 </div>
 
+<template id="itemRowTemplate">
+    <tr class="item-row">
+        <td>
+            <select name="item_ids[]" required onchange="updateItemInfo(this)">
+                <option value="">Pilih item</option>
+                @foreach($allItems as $item)
+                    <option
+                        value="{{ $item->id }}"
+                        data-stock="{{ $item->quantity ?? 0 }}"
+                        data-status="{{ $item->status ?? '-' }}"
+                    >
+                        {{ $item->item_code ? $item->item_code . ' - ' : '' }}{{ $item->name }}
+                        ({{ $item->category_name ?? '-' }})
+                    </option>
+                @endforeach
+            </select>
+        </td>
+        <td>
+            <input class="qty-input" type="number" name="quantities[]" min="1" value="1" required>
+        </td>
+        <td class="stock-cell">-</td>
+        <td class="status-cell">-</td>
+        <td><button type="button" class="small-btn remove-btn" onclick="removeItemRow(this)">Padam</button></td>
+    </tr>
+</template>
+
 <script>
-    const fileInput = document.getElementById('invoiceFileInput');
-    const selectedFilePreview = document.getElementById('selectedFilePreview');
-    const selectedFileName = document.getElementById('selectedFileName');
-    const selectedImagePreview = document.getElementById('selectedImagePreview');
+    function updateItemInfo(select) {
+        const selected = select.options[select.selectedIndex];
+        const row = select.closest('tr');
 
-    fileInput.addEventListener('change', function () {
-        const file = this.files[0];
+        row.querySelector('.stock-cell').textContent = selected.dataset.stock || '-';
+        row.querySelector('.status-cell').textContent = selected.dataset.status || '-';
+    }
 
-        if (!file) {
-            selectedFilePreview.classList.remove('active');
-            selectedFileName.textContent = '';
-            selectedImagePreview.style.display = 'none';
-            selectedImagePreview.src = '';
+    function refreshAllRows() {
+        document.querySelectorAll('select[name="item_ids[]"]').forEach((select) => {
+            updateItemInfo(select);
+        });
+    }
+
+    function addItemRow() {
+        const template = document.getElementById('itemRowTemplate');
+        const clone = template.content.cloneNode(true);
+
+        document.getElementById('itemRows').appendChild(clone);
+        refreshAllRows();
+    }
+
+    function removeItemRow(button) {
+        const rows = document.querySelectorAll('#itemRows tr');
+
+        if (rows.length <= 1) {
+            alert('Sekurang-kurangnya satu item perlu ada.');
             return;
         }
 
-        selectedFilePreview.classList.add('active');
-        selectedFileName.textContent = file.name;
-
-        if (file.type.startsWith('image/')) {
-            const reader = new FileReader();
-
-            reader.onload = function (e) {
-                selectedImagePreview.src = e.target.result;
-                selectedImagePreview.style.display = 'block';
-            };
-
-            reader.readAsDataURL(file);
-        } else {
-            selectedImagePreview.style.display = 'none';
-            selectedImagePreview.src = '';
-        }
-    });
-
-    function deleteSelectedFile() {
-        fileInput.value = '';
-        selectedFilePreview.classList.remove('active');
-        selectedFileName.textContent = '';
-        selectedImagePreview.style.display = 'none';
-        selectedImagePreview.src = '';
+        button.closest('tr').remove();
     }
+
+    refreshAllRows();
 </script>
 
 </body>

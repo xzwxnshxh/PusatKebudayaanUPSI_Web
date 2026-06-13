@@ -350,7 +350,7 @@
                 </div>
 
                 <div class="info-box">
-                    <label>Tarikh Temu Janji</label>
+                    <label>Tarikh Temu Janji / Ambil Barang</label>
                     <div>{{ $appointmentDate }}</div>
                 </div>
 
@@ -377,7 +377,7 @@
 
             <div class="card-body">
                 <div class="note-box">
-                    Isi kuantiti barang yang benar-benar dipulangkan dan masih boleh digunakan. Sistem akan menambah semula kuantiti ini ke stok barang.
+                    Isi kuantiti barang yang benar-benar dipulangkan dan masih boleh digunakan. Sistem akan menambah semula kuantiti ini ke stok barang. Tarikh di bawah ialah tarikh pemulangan sebenar, bukan jangkaan tarikh pemulangan.
                 </div>
 
                 <div class="table-wrapper">
@@ -445,7 +445,7 @@
 
                 <div style="margin-top: 22px;">
                     <div class="form-row">
-                        <label>Tarikh Selesai / Pemulangan</label>
+                        <label>Tarikh Pemulangan Barang Sebenar</label>
 
                         <input 
                             type="date" 
