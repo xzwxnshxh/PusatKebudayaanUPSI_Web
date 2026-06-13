@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Item;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AdminItemController extends Controller
 {
@@ -30,7 +31,8 @@ class AdminItemController extends Controller
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'ilike', '%' . $search . '%')
+                $q->where('item_code', 'ilike', '%' . $search . '%')
+                  ->orWhere('name', 'ilike', '%' . $search . '%')
                   ->orWhere('description', 'ilike', '%' . $search . '%');
             });
         }
@@ -83,14 +85,27 @@ class AdminItemController extends Controller
     public function store(Request $request)
     {
         $request->validate([
+            'item_code' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('items', 'item_code'),
+            ],
             'category_id' => 'required',
             'name' => 'required',
             'description' => 'nullable',
+            'original_quantity' => 'required|integer|min:0',
             'quantity' => 'required|integer|min:0',
             'status' => 'required',
             'images' => 'nullable|array|max:4',
             'images.*' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
+
+        if ((int) $request->quantity > (int) $request->original_quantity) {
+            return back()
+                ->withErrors(['quantity' => 'Kuantiti sedia ada tidak boleh melebihi kuantiti asal.'])
+                ->withInput();
+        }
 
         $incomingFiles = $this->getIncomingFiles($request);
 
@@ -100,6 +115,7 @@ class AdminItemController extends Controller
                 ->withInput();
         }
 
+        $originalQuantity = (int) $request->original_quantity;
         $quantity = (int) $request->quantity;
 
         if ($request->status === 'Not Available') {
@@ -109,9 +125,11 @@ class AdminItemController extends Controller
         $imageUrls = $this->uploadImages($request);
 
         $item = Item::create([
+            'item_code' => $request->item_code,
             'category_id' => $request->category_id,
             'name' => $request->name,
             'description' => $request->description,
+            'original_quantity' => $originalQuantity,
             'quantity' => $quantity,
             'status' => $request->status,
             'image_url' => $imageUrls[0] ?? null,
@@ -148,10 +166,19 @@ class AdminItemController extends Controller
 
     public function update(Request $request, $id)
     {
+        $item = Item::findOrFail($id);
+
         $request->validate([
+            'item_code' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('items', 'item_code')->ignore($item->id),
+            ],
             'category_id' => 'required',
             'name' => 'required',
             'description' => 'nullable',
+            'original_quantity' => 'required|integer|min:0',
             'quantity' => 'required|integer|min:0',
             'status' => 'required',
             'images' => 'nullable|array|max:4',
@@ -159,7 +186,11 @@ class AdminItemController extends Controller
             'remove_images' => 'nullable|array',
         ]);
 
-        $item = Item::findOrFail($id);
+        if ((int) $request->quantity > (int) $request->original_quantity) {
+            return back()
+                ->withErrors(['quantity' => 'Kuantiti sedia ada tidak boleh melebihi kuantiti asal.'])
+                ->withInput();
+        }
 
         $currentImages = $this->getCurrentImages($item);
 
@@ -192,6 +223,7 @@ class AdminItemController extends Controller
         $finalImages = array_merge($remainingImages, $newImages);
         $finalImages = array_slice($finalImages, 0, 4);
 
+        $originalQuantity = (int) $request->original_quantity;
         $quantity = (int) $request->quantity;
 
         if ($request->status === 'Not Available') {
@@ -199,9 +231,11 @@ class AdminItemController extends Controller
         }
 
         $item->update([
+            'item_code' => $request->item_code,
             'category_id' => $request->category_id,
             'name' => $request->name,
             'description' => $request->description,
+            'original_quantity' => $originalQuantity,
             'quantity' => $quantity,
             'status' => $request->status,
             'image_url' => $finalImages[0] ?? null,

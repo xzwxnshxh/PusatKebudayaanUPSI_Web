@@ -323,6 +323,17 @@
         <div id="removeImagesContainer"></div>
 
         <div class="form-row">
+            <label>Kod Item</label>
+            <input 
+                type="text" 
+                name="item_code" 
+                value="{{ old('item_code', $item->item_code) }}" 
+                placeholder="Contoh: PKK-001"
+                required
+            >
+        </div>
+
+        <div class="form-row">
             <label>Nama Barang</label>
             <input 
                 type="text" 
@@ -409,7 +420,19 @@
         </div>
 
         <div class="form-row">
-            <label>Kuantiti Barang</label>
+            <label>Kuantiti Asal</label>
+            <input 
+                type="number" 
+                name="original_quantity" 
+                id="originalQuantityInput"
+                min="0" 
+                value="{{ old('original_quantity', $item->original_quantity ?? $item->quantity) }}" 
+                required
+            >
+        </div>
+
+        <div class="form-row">
+            <label>Kuantiti Sedia Ada</label>
             <input 
                 type="number" 
                 name="quantity" 
@@ -559,6 +582,16 @@
 
     const statusSelect = document.getElementById('statusSelect');
     const quantityInput = document.getElementById('quantityInput');
+    const originalQuantityInput = document.getElementById('originalQuantityInput');
+
+    function validateAvailableQuantity() {
+        const originalQuantity = parseInt(originalQuantityInput.value || 0);
+        const availableQuantity = parseInt(quantityInput.value || 0);
+
+        if (availableQuantity > originalQuantity) {
+            quantityInput.value = originalQuantity;
+        }
+    }
 
     function updateQuantityByStatus() {
         if (statusSelect.value === 'Not Available') {
@@ -574,10 +607,14 @@
             if (quantityInput.value === '' || parseInt(quantityInput.value) < 0) {
                 quantityInput.value = 1;
             }
+
+            validateAvailableQuantity();
         }
     }
 
     statusSelect.addEventListener('change', updateQuantityByStatus);
+    originalQuantityInput.addEventListener('input', validateAvailableQuantity);
+    quantityInput.addEventListener('input', validateAvailableQuantity);
     updateQuantityByStatus();
 </script>
 

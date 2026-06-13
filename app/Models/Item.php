@@ -11,9 +11,11 @@ class Item extends Model
     public $timestamps = false;
 
     protected $fillable = [
+        'item_code',
         'category_id',
         'name',
         'description',
+        'original_quantity',
         'quantity',
         'status',
         'image_url',

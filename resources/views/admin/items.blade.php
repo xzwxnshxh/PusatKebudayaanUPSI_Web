@@ -346,6 +346,10 @@
             width: 120px;
         }
 
+        .col-code {
+            width: 130px;
+        }
+
         .col-name {
             width: 170px;
         }
@@ -354,8 +358,12 @@
             width: 210px;
         }
 
-        .col-quantity {
-            width: 100px;
+        .col-original {
+            width: 120px;
+        }
+
+        .col-available {
+            width: 130px;
         }
 
         .col-status {
@@ -363,7 +371,7 @@
         }
 
         .col-desc {
-            width: 330px;
+            width: 300px;
         }
 
         .col-action {
@@ -658,7 +666,7 @@
                         type="text" 
                         name="search" 
                         class="item-search-input"
-                        placeholder="Carian Barangan..."
+                        placeholder="Carian Kod / Nama / Deskripsi..."
                         value="{{ $search ?? '' }}"
                     >
 
@@ -677,13 +685,15 @@
                         <colgroup>
                             <col class="col-no">
                             <col class="col-img">
+                            <col class="col-code">
                             <col class="col-name">
 
                             @if($selectedCategoryId == 'all')
                                 <col class="col-category">
                             @endif
 
-                            <col class="col-quantity">
+                            <col class="col-original">
+                            <col class="col-available">
                             <col class="col-status">
                             <col class="col-desc">
                             <col class="col-action">
@@ -693,13 +703,15 @@
                             <tr>
                                 <th>No.</th>
                                 <th>Gambar</th>
+                                <th>Kod Item</th>
                                 <th>Nama Barang</th>
 
                                 @if($selectedCategoryId == 'all')
                                     <th>Kategori</th>
                                 @endif
 
-                                <th>Kuantiti</th>
+                                <th>Kuantiti Asal</th>
+                                <th>Kuantiti Sedia Ada</th>
                                 <th>Status</th>
                                 <th>Deskripsi</th>
                                 <th>Tindakan</th>
@@ -747,6 +759,10 @@
                                     </td>
 
                                     <td>
+                                        {{ $item->item_code ?? '-' }}
+                                    </td>
+
+                                    <td>
                                         <a href="/admin/items/{{ $item->id }}" class="item-name-link">
                                             {{ $item->name }}
                                         </a>
@@ -759,6 +775,8 @@
                                             </span>
                                         </td>
                                     @endif
+
+                                    <td>{{ $item->original_quantity ?? $item->quantity }}</td>
 
                                     <td>{{ $item->quantity }}</td>
 
@@ -801,7 +819,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $selectedCategoryId == 'all' ? '8' : '7' }}" class="empty">
+                                    <td colspan="{{ $selectedCategoryId == 'all' ? '10' : '9' }}" class="empty">
                                         Tiada barang didaftarkan dalam kategori ini.
                                     </td>
                                 </tr>

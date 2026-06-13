@@ -336,7 +336,14 @@
             <h1>{{ $item->name }}</h1>
 
             <div class="item-id">
-                Item ID: ITEM-{{ str_pad($item->id, 4, '0', STR_PAD_LEFT) }}
+                ID Sistem: ITEM-{{ str_pad($item->id, 4, '0', STR_PAD_LEFT) }}
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Kod Item:</div>
+                <div class="detail-value">
+                    {{ $item->item_code ?? '-' }}
+                </div>
             </div>
 
             <div class="detail-row">
@@ -363,7 +370,14 @@
             </div>
 
             <div class="detail-row">
-                <div class="detail-label">Kuantiti:</div>
+                <div class="detail-label">Kuantiti Asal:</div>
+                <div class="detail-value">
+                    {{ $item->original_quantity ?? $item->quantity }}
+                </div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Kuantiti Sedia Ada:</div>
                 <div class="detail-value">
                     {{ $item->quantity }}
                 </div>
