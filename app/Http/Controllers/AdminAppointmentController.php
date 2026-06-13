@@ -79,43 +79,14 @@ class AdminAppointmentController extends Controller
 
     private function getRentalRecord($appointmentId)
     {
-        if (Schema::hasTable('rental_records')) {
-            $record = DB::table('rental_records')
-                ->where('appointment_id', $appointmentId)
-                ->orderByDesc('id')
-                ->first();
-
-            if ($record) {
-                return $record;
-            }
-        }
-
-        $appointment = DB::table('appointments')
-            ->where('id', $appointmentId)
-            ->first();
-
-        if (!$appointment) {
+        if (!Schema::hasTable('rental_records')) {
             return null;
         }
 
-        return (object) [
-            'id' => null,
-            'appointment_id' => $appointment->id,
-            'price' => $appointment->price ?? $appointment->total_price ?? null,
-            'total_price' => $appointment->total_price ?? $appointment->price ?? null,
-            'payment_status' => $appointment->payment_status ?? null,
-            'invoice_url' => $appointment->invoice_url ?? null,
-            'invoice_file' => $appointment->invoice_file ?? null,
-            'file_url' => $appointment->file_url ?? null,
-            'receipt_url' => $appointment->receipt_url ?? null,
-            'return_date' => $appointment->return_date ?? null,
-            'actual_return_date' => $appointment->actual_return_date ?? null,
-            'admin_note' => $appointment->admin_note ?? null,
-            'completion_notes' => $appointment->completion_notes ?? null,
-            'completed_on' => $appointment->completed_on ?? null,
-            'created_at' => $appointment->created_at ?? null,
-            'updated_at' => $appointment->updated_at ?? null,
-        ];
+        return DB::table('rental_records')
+            ->where('appointment_id', $appointmentId)
+            ->orderByDesc('id')
+            ->first();
     }
 
 
@@ -925,135 +896,6 @@ class AdminAppointmentController extends Controller
     public function storeRecord(Request $request, $id)
     {
         $appointment = $this->findAppointment($id);
-        $submitAction = $request->input('submit_action', 'update_record');
-
-        if ($submitAction === 'upload_invoice') {
-            if (!$request->hasFile('invoice_file')) {
-                return back()
-                    ->withInput()
-                    ->with('error', 'Sila pilih fail invois / bukti bayaran terlebih dahulu.');
-            }
-
-            $request->validate([
-                'invoice_file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            ]);
-
-            DB::beginTransaction();
-
-            try {
-                $existingRecord = $this->getRentalRecord($appointment->id);
-                $currentInvoiceFile = $this->getCurrentInvoiceFile($appointment, $existingRecord);
-                $invoicePath = $this->storeInvoiceFile($request, $currentInvoiceFile);
-
-                if (Schema::hasTable('rental_records') && $existingRecord) {
-                    $recordData = [];
-
-                    foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                        if (Schema::hasColumn('rental_records', $column)) {
-                            $recordData[$column] = $invoicePath;
-                        }
-                    }
-
-                    if (Schema::hasColumn('rental_records', 'updated_at')) {
-                        $recordData['updated_at'] = now();
-                    }
-
-                    if (!empty($recordData)) {
-                        DB::table('rental_records')
-                            ->where('appointment_id', $appointment->id)
-                            ->update($recordData);
-                    }
-                }
-
-                $appointmentUpdate = [];
-
-                foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                    if (Schema::hasColumn('appointments', $column)) {
-                        $appointmentUpdate[$column] = $invoicePath;
-                    }
-                }
-
-                if (Schema::hasColumn('appointments', 'updated_at')) {
-                    $appointmentUpdate['updated_at'] = now();
-                }
-
-                if (!empty($appointmentUpdate)) {
-                    DB::table('appointments')
-                        ->where('id', $appointment->id)
-                        ->update($appointmentUpdate);
-                }
-
-                DB::commit();
-
-                return back()->with('success', 'Fail invois / bukti bayaran berjaya dimuat naik.');
-            } catch (\Exception $e) {
-                DB::rollBack();
-
-                return back()->with('error', 'Ralat berlaku semasa memuat naik fail invois / bukti bayaran: ' . $e->getMessage());
-            }
-        }
-
-        if ($submitAction === 'delete_invoice') {
-            DB::beginTransaction();
-
-            try {
-                $existingRecord = $this->getRentalRecord($appointment->id);
-                $currentInvoiceFile = $this->getCurrentInvoiceFile($appointment, $existingRecord);
-
-                if (empty($currentInvoiceFile)) {
-                    DB::rollBack();
-                    return back()->with('error', 'Tiada fail invois / bukti bayaran untuk dipadam.');
-                }
-
-                $this->deleteInvoiceFile($currentInvoiceFile);
-
-                if (Schema::hasTable('rental_records') && $existingRecord) {
-                    $recordData = [];
-
-                    foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                        if (Schema::hasColumn('rental_records', $column)) {
-                            $recordData[$column] = null;
-                        }
-                    }
-
-                    if (Schema::hasColumn('rental_records', 'updated_at')) {
-                        $recordData['updated_at'] = now();
-                    }
-
-                    if (!empty($recordData)) {
-                        DB::table('rental_records')
-                            ->where('appointment_id', $appointment->id)
-                            ->update($recordData);
-                    }
-                }
-
-                $appointmentUpdate = [];
-
-                foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                    if (Schema::hasColumn('appointments', $column)) {
-                        $appointmentUpdate[$column] = null;
-                    }
-                }
-
-                if (Schema::hasColumn('appointments', 'updated_at')) {
-                    $appointmentUpdate['updated_at'] = now();
-                }
-
-                if (!empty($appointmentUpdate)) {
-                    DB::table('appointments')
-                        ->where('id', $appointment->id)
-                        ->update($appointmentUpdate);
-                }
-
-                DB::commit();
-
-                return back()->with('success', 'Fail invois / bukti bayaran lama berjaya dipadam.');
-            } catch (\Exception $e) {
-                DB::rollBack();
-
-                return back()->with('error', 'Ralat berlaku semasa memadam fail invois / bukti bayaran: ' . $e->getMessage());
-            }
-        }
 
         $request->validate([
             'total_price' => 'required|numeric|min:0',
@@ -1120,10 +962,20 @@ class AdminAppointmentController extends Controller
                 $recordData['return_date'] = $request->return_date;
             }
 
-            foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                if (Schema::hasColumn('rental_records', $column)) {
-                    $recordData[$column] = $invoicePath;
-                }
+            if (Schema::hasColumn('rental_records', 'invoice_file')) {
+                $recordData['invoice_file'] = $invoicePath;
+            }
+
+            if (Schema::hasColumn('rental_records', 'invoice_url')) {
+                $recordData['invoice_url'] = $invoicePath;
+            }
+
+            if (Schema::hasColumn('rental_records', 'file_url')) {
+                $recordData['file_url'] = $invoicePath;
+            }
+
+            if (Schema::hasColumn('rental_records', 'receipt_url')) {
+                $recordData['receipt_url'] = $invoicePath;
             }
 
             if (Schema::hasColumn('rental_records', 'updated_at')) {
@@ -1161,18 +1013,28 @@ class AdminAppointmentController extends Controller
                 $appointmentUpdate['payment_status'] = $request->payment_status;
             }
 
-            // Ikut flow asal sistem:
-            // Confirmed + Update Details/Kemaskini Rekod = masih Confirmed.
-            // Status hanya akan jadi Completed selepas admin tekan Mark as Completed.
-            $currentStatus = strtolower(trim($appointment->status ?? ''));
-            if (Schema::hasColumn('appointments', 'status') && !in_array($currentStatus, ['completed', 'cancelled'])) {
-                $appointmentUpdate['status'] = 'Confirmed';
+            if (Schema::hasColumn('appointments', 'status')) {
+                $currentStatus = strtolower(trim($appointment->status ?? ''));
+
+                if (!in_array($currentStatus, ['completed', 'cancelled'])) {
+                    $appointmentUpdate['status'] = 'Confirmed';
+                }
             }
 
-            foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                if (Schema::hasColumn('appointments', $column)) {
-                    $appointmentUpdate[$column] = $invoicePath;
-                }
+            if (Schema::hasColumn('appointments', 'invoice_file')) {
+                $appointmentUpdate['invoice_file'] = $invoicePath;
+            }
+
+            if (Schema::hasColumn('appointments', 'invoice_url')) {
+                $appointmentUpdate['invoice_url'] = $invoicePath;
+            }
+
+            if (Schema::hasColumn('appointments', 'file_url')) {
+                $appointmentUpdate['file_url'] = $invoicePath;
+            }
+
+            if (Schema::hasColumn('appointments', 'receipt_url')) {
+                $appointmentUpdate['receipt_url'] = $invoicePath;
             }
 
             if (Schema::hasColumn('appointments', 'has_rental_record')) {
@@ -1192,7 +1054,7 @@ class AdminAppointmentController extends Controller
             DB::commit();
 
             return redirect('/admin/appointments')
-                ->with('success', 'Rekod sewaan berjaya dikemaskini. Stok barang telah dikira semula mengikut senarai terkini.');
+                ->with('success', 'Rekod sewaan berjaya dikemaskini.');
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -1357,83 +1219,44 @@ class AdminAppointmentController extends Controller
                 ->update($appointmentUpdate);
         }
 
-        /*
-            FIX REKOD SEWAAN SAHAJA:
-            Selepas admin submit Mark as Completed, rental_records mesti update/insert.
-            Ini supaya page Rekod Sewaan, trend, jumlah pendapatan dan table terus baca data Completed.
-        */
-        if (Schema::hasTable('rental_records') && Schema::hasColumn('rental_records', 'appointment_id')) {
-            $latestAppointment = DB::table('appointments')
-                ->where('id', $appointment->id)
-                ->first();
+        if (Schema::hasTable('rental_records')) {
+            $rentalUpdate = [];
 
-            $rentalData = [];
+            if (Schema::hasColumn('rental_records', 'actual_return_date')) {
+                $rentalUpdate['actual_return_date'] = $request->completed_on;
+            }
 
-            $setRentalColumn = function ($column, $value) use (&$rentalData) {
-                if (Schema::hasColumn('rental_records', $column)) {
-                    $rentalData[$column] = $value;
-                }
-            };
+            if (Schema::hasColumn('rental_records', 'returned_on')) {
+                $rentalUpdate['returned_on'] = $request->completed_on;
+            }
 
-            $setRentalColumn('appointment_id', $appointment->id);
-            $setRentalColumn('client_name', $latestAppointment->client_name ?? $appointment->client_name ?? null);
-            $setRentalColumn('phone', $latestAppointment->phone ?? $latestAppointment->phone_number ?? $appointment->phone ?? $appointment->phone_number ?? null);
-            $setRentalColumn('phone_number', $latestAppointment->phone_number ?? $latestAppointment->phone ?? $appointment->phone_number ?? $appointment->phone ?? null);
-            $setRentalColumn('client_type', $latestAppointment->client_type ?? $latestAppointment->user_status ?? $appointment->client_type ?? $appointment->user_status ?? null);
-            $setRentalColumn('user_status', $latestAppointment->user_status ?? $latestAppointment->client_type ?? $appointment->user_status ?? $appointment->client_type ?? null);
-            $setRentalColumn('matric_no', $latestAppointment->matric_no ?? $appointment->matric_no ?? null);
-            $setRentalColumn('programme', $latestAppointment->programme ?? $appointment->programme ?? null);
-            $setRentalColumn('staff_no', $latestAppointment->staff_no ?? $appointment->staff_no ?? null);
-            $setRentalColumn('ptj', $latestAppointment->ptj ?? $appointment->ptj ?? null);
-            $setRentalColumn('pickup_date', $latestAppointment->pickup_date ?? $appointment->pickup_date ?? null);
-            $setRentalColumn('return_date', $latestAppointment->return_date ?? $appointment->return_date ?? null);
-            $setRentalColumn('actual_return_date', $request->completed_on);
-            $setRentalColumn('returned_on', $request->completed_on);
-            $setRentalColumn('completed_on', $request->completed_on);
+            if (Schema::hasColumn('rental_records', 'admin_note')) {
+                $rentalUpdate['admin_note'] = $request->completion_notes;
+            }
 
-            $finalPrice = $latestAppointment->total_price
-                ?? $latestAppointment->price
-                ?? $appointment->total_price
-                ?? $appointment->price
-                ?? 0;
+            if (Schema::hasColumn('rental_records', 'completion_notes')) {
+                $rentalUpdate['completion_notes'] = $request->completion_notes;
+            }
 
-            $setRentalColumn('total_price', $finalPrice);
-            $setRentalColumn('price', $finalPrice);
-            $setRentalColumn('amount', $finalPrice);
-            $setRentalColumn('payment_status', $latestAppointment->payment_status ?? $appointment->payment_status ?? null);
-            $setRentalColumn('invoice_file', $latestAppointment->invoice_file ?? $appointment->invoice_file ?? null);
-            $setRentalColumn('invoice_url', $latestAppointment->invoice_url ?? $appointment->invoice_url ?? null);
-            $setRentalColumn('file_url', $latestAppointment->file_url ?? $appointment->file_url ?? null);
-            $setRentalColumn('receipt_url', $latestAppointment->receipt_url ?? $appointment->receipt_url ?? null);
-            $setRentalColumn('admin_note', $request->completion_notes);
-            $setRentalColumn('completion_notes', $request->completion_notes);
-            $setRentalColumn('updated_at', now());
+            if (Schema::hasColumn('rental_records', 'updated_at')) {
+                $rentalUpdate['updated_at'] = now();
+            }
 
-            $existingRentalRecord = DB::table('rental_records')
-                ->where('appointment_id', $appointment->id)
-                ->first();
-
-            if ($existingRentalRecord) {
+            if (!empty($rentalUpdate)) {
                 DB::table('rental_records')
                     ->where('appointment_id', $appointment->id)
-                    ->update($rentalData);
-            } else {
-                if (Schema::hasColumn('rental_records', 'created_at')) {
-                    $rentalData['created_at'] = now();
-                }
-
-                DB::table('rental_records')->insert($rentalData);
+                    ->update($rentalUpdate);
             }
         }
 
         DB::commit();
 
-        return redirect('/admin/rental-records')
-            ->with('success', 'Temu janji berjaya ditandakan sebagai Completed dan rekod sewaan telah dikemaskini.');
+        return redirect('/admin/appointments/' . $appointment->id)
+            ->with('success', 'Temu janji berjaya ditandakan sebagai Completed.');
     } catch (\Exception $e) {
         DB::rollBack();
 
-        return back()->with('error', 'Ralat berlaku semasa mark as completed: ' . $e->getMessage());
+        return back()->with('error', 'Ralat berlaku semasa mark as completed. Sila cuba semula.');
     }
 }
 

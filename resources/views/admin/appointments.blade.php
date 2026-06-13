@@ -909,11 +909,24 @@
                                     }
 
                                     /*
-                                        Mark as Completed muncul untuk status Confirmed.
-                                        Ini ikut flow asal:
-                                        Confirmed -> Update Details -> kembali ke Pengurusan Temu Janji -> Mark as Completed.
+                                        Mark as Completed hanya muncul selepas Update Details / Kemaskini Rekod.
+                                        Syarat:
+                                        1. Status masih Confirmed.
+                                        2. Rekod sewaan sudah wujud.
+                                        3. Ada bukti rekod dikemaskini seperti jumlah harga, bayaran PAID atau fail invois.
                                     */
-                                    $canMarkCompleted = $statusText === 'confirmed';
+                                    $priceForComplete = (float) ($appointment->price ?? $appointment->total_price ?? 0);
+                                    $paymentForComplete = strtolower(trim($appointment->payment_status ?? ''));
+                                    $hasInvoiceForComplete = !empty($appointment->invoice_file)
+                                        || !empty($appointment->invoice_url)
+                                        || !empty($appointment->file_url)
+                                        || !empty($appointment->receipt_url);
+
+                                    // Mark as Completed hanya muncul selepas Kemaskini Rekod.
+                                    // Controller akan set has_rental_record berdasarkan rekod sebenar dalam table rental_records.
+                                    $hasRentalUpdateForComplete = !empty($appointment->has_rental_record);
+
+                                    $canMarkCompleted = $statusText === 'confirmed' && $hasRentalUpdateForComplete;
                                 @endphp
 
                                 <tr class="appointment-row" onclick="toggleRowIfSelectMode(this)">
