@@ -872,7 +872,7 @@
                 <input 
                     type="text" 
                     name="search" 
-                    placeholder="Cari pelanggan / barang / no matrik / jurusan..." 
+                    placeholder="Cari pelanggan / barang / no matrik / jurusan / no pekerja / PTJ..." 
                     value="{{ $search }}"
                 >
 
@@ -885,15 +885,54 @@
                 <button type="submit">Tapis Rekod</button>
             </form>
 
+            @php
+                $deleteYears = ($availableDeleteYears ?? collect())->isNotEmpty()
+                    ? $availableDeleteYears
+                    : $tableRecords->map(function ($record) {
+                        $dateValue = $record->pickup_date ?? $record->display_return_date ?? $record->return_date ?? $record->created_at ?? null;
+                        if (empty($dateValue)) return null;
+                        try { return \Carbon\Carbon::parse($dateValue)->format('Y'); } catch (\Exception $e) { return null; }
+                    })->filter()->unique()->sortDesc()->values();
+            @endphp
+
+            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:18px;">
+                <form id="rentalRecordBulkDeleteForm" method="POST" action="/admin/rental-records/bulk-delete" onsubmit="return confirmRentalRecordBulkDelete();" style="display:flex; gap:10px; align-items:center;">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:12px; padding:12px 18px; font-weight:900; cursor:pointer;">
+                        Padam Rekod Dipilih
+                    </button>
+                </form>
+
+                <form method="POST" action="/admin/rental-records/delete-year" onsubmit="return confirmRentalRecordYearDelete();" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    @csrf
+                    @method('DELETE')
+                    <select name="delete_year" required style="height:44px; border:1px solid #cbd5e1; border-radius:12px; padding:0 14px; font-weight:800;">
+                        <option value="">Pilih Tahun Untuk Padam</option>
+                        @foreach($deleteYears as $deleteYear)
+                            <option value="{{ $deleteYear }}">{{ $deleteYear }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" style="background:#6b7280; color:white; border:none; border-radius:12px; padding:12px 18px; font-weight:900; cursor:pointer;">
+                        Padam Ikut Tahun
+                    </button>
+                </form>
+            </div>
+
+            <div style="background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 14px; border-radius:14px; font-size:13px; font-weight:800; margin-bottom:15px;">
+                Nota: Padam di sini hanya menghilangkan rekod daripada Rekod Sewaan. Rekod Temu Janji tidak akan terjejas.
+            </div>
+
             <div class="table-wrapper">
                 <table>
                     <thead>
                         <tr>
+                            <th style="width:55px;"><input type="checkbox" id="rentalRecordSelectAll" onchange="toggleRentalRecordSelectAll(this)"></th>
                             <th style="width:55px;">No.</th>
                             <th style="width:150px;">Nama Pelanggan</th>
                             <th style="width:130px;">Jenis Pelanggan</th>
-                            <th style="width:120px;">No. Matrik</th>
-                            <th style="width:150px;">Jurusan</th>
+                            <th style="width:135px;">No. Matrik /<br>No. Pekerja</th>
+                            <th style="width:160px;">Jurusan / PTJ</th>
                             <th style="width:140px;">Barang</th>
                             <th style="width:170px;">Kategori</th>
                             <th style="width:80px;">Kuantiti</th>
@@ -923,10 +962,13 @@
                                 $paymentClass = $record->payment_status == 'PAID' ? 'paid' : 'unpaid';
                                 $paymentText = $record->payment_status == 'PAID' ? 'PAID' : 'UNPAID';
 
-                                $isStudent = strtolower($record->client_type ?? '') === 'pelajar';
+                                $clientTypeLower = strtolower($record->client_type ?? '');
+                                $isStudent = $clientTypeLower === 'pelajar';
+                                $isStaff = $clientTypeLower === 'staff' || $clientTypeLower === 'staf';
                             @endphp
 
                             <tr>
+                                <td><input type="checkbox" class="rental-record-checkbox" name="record_ids[]" value="{{ $record->appointment_id }}" onchange="updateRentalRecordSelectedCount()"></td>
                                 <td>{{ $loop->iteration }}</td>
 
                                 <td>
@@ -935,9 +977,9 @@
 
                                 <td>{{ $record->client_type ?? '-' }}</td>
 
-                                <td>{{ $isStudent ? ($record->matric_no ?? '-') : '-' }}</td>
+                                <td>{{ $isStudent ? ($record->matric_no ?? '-') : ($isStaff ? ($record->staff_no ?? '-') : '-') }}</td>
 
-                                <td>{{ $isStudent ? ($record->programme ?? '-') : '-' }}</td>
+                                <td>{{ $isStudent ? ($record->programme ?? '-') : ($isStaff ? ($record->ptj ?? '-') : '-') }}</td>
 
                                 <td>{{ $record->item_names ?: '-' }}</td>
 
@@ -975,7 +1017,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="13" style="text-align:center; padding:30px; color:#64748b;">
+                                <td colspan="14" style="text-align:center; padding:30px; color:#64748b;">
                                     Tiada rekod sewaan ditemui.
                                 </td>
                             </tr>
@@ -989,6 +1031,80 @@
 </div>
 
 <script>
+
+    function getRentalRecordSelectedCheckboxes() {
+        return Array.from(document.querySelectorAll('.rental-record-checkbox:checked'));
+    }
+
+    function updateRentalRecordSelectedCount() {
+        const selected = getRentalRecordSelectedCheckboxes();
+        const selectAll = document.getElementById('rentalRecordSelectAll');
+        const allBoxes = Array.from(document.querySelectorAll('.rental-record-checkbox'));
+
+        if (selectAll) {
+            selectAll.checked = allBoxes.length > 0 && selected.length === allBoxes.length;
+        }
+    }
+
+    function toggleRentalRecordSelectAll(source) {
+        document.querySelectorAll('.rental-record-checkbox').forEach(function (box) {
+            box.checked = source.checked;
+        });
+        updateRentalRecordSelectedCount();
+    }
+
+    function confirmRentalRecordBulkDelete() {
+        const selected = getRentalRecordSelectedCheckboxes();
+
+        if (selected.length === 0) {
+            alert('Sila pilih sekurang-kurangnya satu rekod sewaan.');
+            return false;
+        }
+
+        if (!confirm('Pengesahan pertama: Anda pasti mahu padam ' + selected.length + ' rekod sewaan daripada paparan?')) {
+            return false;
+        }
+
+        if (!confirm('Pengesahan kedua: Rekod ini hanya akan hilang daripada Rekod Sewaan. Teruskan?')) {
+            return false;
+        }
+
+        const form = document.getElementById('rentalRecordBulkDeleteForm');
+        form.querySelectorAll('input[name="record_ids[]"]').forEach(function (input) {
+            input.remove();
+        });
+
+        selected.forEach(function (box) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'record_ids[]';
+            input.value = box.value;
+            form.appendChild(input);
+        });
+
+        return true;
+    }
+
+    function confirmRentalRecordYearDelete() {
+        const yearSelect = document.querySelector('form[action="/admin/rental-records/delete-year"] select[name="delete_year"]');
+        const year = yearSelect ? yearSelect.value : '';
+
+        if (!year) {
+            alert('Sila pilih tahun untuk dipadam.');
+            return false;
+        }
+
+        if (!confirm('Pengesahan pertama: Anda pasti mahu padam semua rekod sewaan tahun ' + year + ' daripada paparan?')) {
+            return false;
+        }
+
+        if (!confirm('Pengesahan kedua: Rekod Sewaan tahun ' + year + ' akan hilang daripada paparan. Teruskan?')) {
+            return false;
+        }
+
+        return true;
+    }
+
     const completedChartData = @json($completedChart);
     const categoryChartData = @json($categoryChartFixed);
     const incomeCategoryChartData = @json($incomeCategoryChart);

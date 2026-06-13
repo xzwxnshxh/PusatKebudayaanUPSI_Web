@@ -315,6 +315,7 @@ Route::middleware([AdminAuth::class])->group(function () {
     Route::get('/admin/appointments', [AdminAppointmentController::class, 'index']);
 
     Route::delete('/admin/appointments/bulk-delete', [AdminAppointmentController::class, 'bulkDelete']);
+    Route::delete('/admin/appointments/delete-year', [AdminAppointmentController::class, 'deleteByYear']);
 
     /*
     |--------------------------------------------------------------------------
@@ -358,6 +359,8 @@ Route::middleware([AdminAuth::class])->group(function () {
     */
 
     Route::get('/admin/appointment-records', [AdminAppointmentRecordController::class, 'index']);
+    Route::delete('/admin/appointment-records/bulk-delete', [AdminAppointmentRecordController::class, 'bulkDelete']);
+    Route::delete('/admin/appointment-records/delete-year', [AdminAppointmentRecordController::class, 'deleteByYear']);
 
     /*
     |--------------------------------------------------------------------------
@@ -366,6 +369,8 @@ Route::middleware([AdminAuth::class])->group(function () {
     */
 
     Route::get('/admin/rental-records', [AdminRentalRecordController::class, 'index']);
+    Route::delete('/admin/rental-records/bulk-delete', [AdminRentalRecordController::class, 'bulkDelete']);
+    Route::delete('/admin/rental-records/delete-year', [AdminRentalRecordController::class, 'deleteByYear']);
 
     /*
     |--------------------------------------------------------------------------

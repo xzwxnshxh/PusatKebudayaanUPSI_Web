@@ -417,6 +417,18 @@ class AdminRentalRecordController extends Controller
                 'a.id as appointment_id',
             ];
 
+            if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
+                $selectColumns[] = 'a.hidden_from_rental_record as appointment_hidden_from_rental_record';
+            } else {
+                $selectColumns[] = DB::raw('false as appointment_hidden_from_rental_record');
+            }
+
+            if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+                $selectColumns[] = 'rr.hidden_from_rental_record as rental_hidden_from_rental_record';
+            } else {
+                $selectColumns[] = DB::raw('false as rental_hidden_from_rental_record');
+            }
+
             if ($this->hasColumn('rental_records', 'return_date')) {
                 $selectColumns[] = 'rr.return_date as rental_return_date';
             } else {
@@ -457,6 +469,22 @@ class AdminRentalRecordController extends Controller
                 $selectColumns[] = DB::raw("null as programme");
             }
 
+            if ($this->hasColumn('appointments', 'staff_no')) {
+                $selectColumns[] = 'a.staff_no';
+            } elseif ($this->hasColumn('appointments', 'employee_no')) {
+                $selectColumns[] = 'a.employee_no as staff_no';
+            } else {
+                $selectColumns[] = DB::raw("null as staff_no");
+            }
+
+            if ($this->hasColumn('appointments', 'ptj')) {
+                $selectColumns[] = 'a.ptj';
+            } elseif ($this->hasColumn('appointments', 'pusat_tanggungjawab')) {
+                $selectColumns[] = 'a.pusat_tanggungjawab as ptj';
+            } else {
+                $selectColumns[] = DB::raw("null as ptj");
+            }
+
             if ($this->hasColumn('appointments', 'pickup_date')) {
                 $selectColumns[] = 'a.pickup_date';
             } else {
@@ -469,6 +497,20 @@ class AdminRentalRecordController extends Controller
 
             if ($this->hasColumn('appointments', 'status')) {
                 $tableQuery->where('a.status', 'Completed');
+            }
+
+            if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
+                $tableQuery->where(function ($q) {
+                    $q->whereNull('a.hidden_from_rental_record')
+                      ->orWhere('a.hidden_from_rental_record', false);
+                });
+            }
+
+            if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+                $tableQuery->where(function ($q) {
+                    $q->whereNull('rr.hidden_from_rental_record')
+                      ->orWhere('rr.hidden_from_rental_record', false);
+                });
             }
 
             if ($this->hasColumn('appointments', 'pickup_date')) {
@@ -540,17 +582,43 @@ class AdminRentalRecordController extends Controller
                     $clientName = strtolower($record->client_name ?? '');
                     $matricNo = strtolower($record->matric_no ?? '');
                     $programme = strtolower($record->programme ?? '');
+                    $staffNo = strtolower($record->staff_no ?? '');
+                    $ptj = strtolower($record->ptj ?? '');
                     $itemNames = strtolower($record->item_names ?? '');
                     $categoryNames = strtolower($record->category_names ?? '');
 
                     return str_contains($clientName, $searchLower)
                         || str_contains($matricNo, $searchLower)
                         || str_contains($programme, $searchLower)
+                        || str_contains($staffNo, $searchLower)
+                        || str_contains($ptj, $searchLower)
                         || str_contains($itemNames, $searchLower)
                         || str_contains($categoryNames, $searchLower);
                 })->values();
             }
         }
+
+        $availableDeleteYears = $tableRecords
+            ->map(function ($record) {
+                $dateValue = $record->pickup_date
+                    ?? $record->display_return_date
+                    ?? $record->created_at
+                    ?? null;
+
+                if (empty($dateValue)) {
+                    return null;
+                }
+
+                try {
+                    return Carbon::parse($dateValue)->format('Y');
+                } catch (\Exception $e) {
+                    return null;
+                }
+            })
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values();
 
         return view('admin.rental-records', compact(
             'adminName',
@@ -572,7 +640,98 @@ class AdminRentalRecordController extends Controller
             'completedChart',
             'categoryChart',
             'topItemChart',
-            'tableRecords'
+            'tableRecords',
+            'availableDeleteYears'
         ));
     }
+
+    public function bulkDelete(Request $request)
+    {
+        $ids = $request->record_ids ?? $request->appointment_ids ?? $request->selected_ids ?? [];
+
+        if (!is_array($ids)) {
+            $ids = [];
+        }
+
+        $ids = array_values(array_filter($ids));
+
+        if (empty($ids)) {
+            return back()->with('error', 'Sila pilih sekurang-kurangnya satu rekod sewaan.');
+        }
+
+        if (!$this->hasColumn('appointments', 'hidden_from_rental_record') && !$this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+            return back()->with('error', 'Column hidden_from_rental_record belum wujud. Sila run SQL yang diberikan dahulu.');
+        }
+
+        $count = 0;
+
+        if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
+            $count = DB::table('appointments')
+                ->whereIn('id', $ids)
+                ->update([
+                    'hidden_from_rental_record' => true,
+                    'updated_at' => now(),
+                ]);
+        }
+
+        if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+            DB::table('rental_records')
+                ->whereIn('appointment_id', $ids)
+                ->update([
+                    'hidden_from_rental_record' => true,
+                    'updated_at' => now(),
+                ]);
+        }
+
+        return back()->with('success', $count . ' rekod sewaan telah dipadam daripada paparan Rekod Sewaan sahaja.');
+    }
+
+    public function deleteByYear(Request $request)
+    {
+        $year = $request->delete_year ?? null;
+
+        if (empty($year)) {
+            return back()->with('error', 'Sila pilih tahun rekod sewaan yang ingin dipadam.');
+        }
+
+        if (!$this->hasColumn('appointments', 'hidden_from_rental_record') && !$this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+            return back()->with('error', 'Column hidden_from_rental_record belum wujud. Sila run SQL yang diberikan dahulu.');
+        }
+
+        $dateColumn = $this->hasColumn('appointments', 'pickup_date') ? 'a.pickup_date' : 'a.created_at';
+
+        $ids = DB::table('appointments as a')
+            ->leftJoin('rental_records as rr', 'rr.appointment_id', '=', 'a.id')
+            ->whereIn(DB::raw("lower(coalesce(a.status, ''))"), ['completed', 'cancelled'])
+            ->whereYear(DB::raw($dateColumn), (int) $year)
+            ->pluck('a.id')
+            ->toArray();
+
+        if (empty($ids)) {
+            return back()->with('error', 'Tiada rekod sewaan untuk tahun ' . $year . '.');
+        }
+
+        $count = 0;
+
+        if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
+            $count = DB::table('appointments')
+                ->whereIn('id', $ids)
+                ->update([
+                    'hidden_from_rental_record' => true,
+                    'updated_at' => now(),
+                ]);
+        }
+
+        if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+            DB::table('rental_records')
+                ->whereIn('appointment_id', $ids)
+                ->update([
+                    'hidden_from_rental_record' => true,
+                    'updated_at' => now(),
+                ]);
+        }
+
+        return back()->with('success', $count . ' rekod sewaan tahun ' . $year . ' telah dipadam daripada paparan Rekod Sewaan sahaja.');
+    }
+
 }

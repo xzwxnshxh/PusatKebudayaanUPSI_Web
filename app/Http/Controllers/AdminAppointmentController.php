@@ -81,40 +81,122 @@ class AdminAppointmentController extends Controller
         }
     }
 
+    private function getOriginalQuantityForItem($item)
+    {
+        if (isset($item->original_quantity) && $item->original_quantity !== null) {
+            return (int) $item->original_quantity;
+        }
+
+        return (int) ($item->quantity ?? 0);
+    }
+
+    private function activeAppointmentStatusFilter($query)
+    {
+        if (Schema::hasColumn('appointments', 'status')) {
+            $query->whereNotIn(DB::raw("lower(coalesce(appointments.status, ''))"), [
+                'completed',
+                'cancelled',
+            ]);
+        }
+
+        return $query;
+    }
+
+    private function getReservedQuantityByOthers($itemId, $appointmentId)
+    {
+        if (!Schema::hasTable('appointment_items')) {
+            return 0;
+        }
+
+        $query = DB::table('appointment_items')
+            ->join('appointments', 'appointments.id', '=', 'appointment_items.appointment_id')
+            ->where('appointment_items.item_id', $itemId)
+            ->where('appointment_items.appointment_id', '!=', $appointmentId);
+
+        $query = $this->activeAppointmentStatusFilter($query);
+
+        return (int) $query->sum('appointment_items.quantity');
+    }
+
+    private function recalculateItemStock($itemId)
+    {
+        if (!Schema::hasTable('items') || !Schema::hasTable('appointment_items')) {
+            return;
+        }
+
+        $item = DB::table('items')
+            ->where('id', $itemId)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$item) {
+            return;
+        }
+
+        if (($item->status ?? '') === 'Under Maintenance') {
+            return;
+        }
+
+        $originalQuantity = $this->getOriginalQuantityForItem($item);
+
+        $reservedQuery = DB::table('appointment_items')
+            ->join('appointments', 'appointments.id', '=', 'appointment_items.appointment_id')
+            ->where('appointment_items.item_id', $itemId);
+
+        $reservedQuery = $this->activeAppointmentStatusFilter($reservedQuery);
+
+        $reservedQuantity = (int) $reservedQuery->sum('appointment_items.quantity');
+        $newQuantity = max($originalQuantity - $reservedQuantity, 0);
+
+        $updateData = [
+            'quantity' => $newQuantity,
+        ];
+
+        if (Schema::hasColumn('items', 'status')) {
+            $updateData['status'] = $newQuantity > 0 ? 'Available' : 'Not Available';
+        }
+
+        if (Schema::hasColumn('items', 'updated_at')) {
+            $updateData['updated_at'] = now();
+        }
+
+        DB::table('items')
+            ->where('id', $itemId)
+            ->update($updateData);
+    }
+
+    private function recalculateStocksForAppointment($appointmentId)
+    {
+        if (!Schema::hasTable('appointment_items')) {
+            return;
+        }
+
+        $itemIds = DB::table('appointment_items')
+            ->where('appointment_id', $appointmentId)
+            ->pluck('item_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        foreach ($itemIds as $itemId) {
+            $this->recalculateItemStock($itemId);
+        }
+    }
+
     private function updateAppointmentItemsAndStock($appointment, array $newItems)
     {
         if (empty($newItems) || !Schema::hasTable('appointment_items')) {
             return null;
         }
 
-        $stockAlreadyDeducted = false;
-
-        if (Schema::hasColumn('appointments', 'stock_deducted')) {
-            $stockAlreadyDeducted = !empty($appointment->stock_deducted);
-        }
-
-        $oldItems = DB::table('appointment_items')
+        $oldItemIds = DB::table('appointment_items')
             ->where('appointment_id', $appointment->id)
-            ->get();
+            ->pluck('item_id')
+            ->filter()
+            ->toArray();
 
-        if ($stockAlreadyDeducted) {
-            foreach ($oldItems as $oldItem) {
-                $item = DB::table('items')
-                    ->where('id', $oldItem->item_id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($item) {
-                    DB::table('items')
-                        ->where('id', $oldItem->item_id)
-                        ->update([
-                            'quantity' => (int) ($item->quantity ?? 0) + (int) ($oldItem->quantity ?? 0),
-                        ]);
-
-                    $this->updateItemStatus($oldItem->item_id);
-                }
-            }
-        }
+        $newItemIds = array_keys($newItems);
+        $affectedItemIds = array_values(array_unique(array_merge($oldItemIds, $newItemIds)));
 
         foreach ($newItems as $itemId => $quantity) {
             $item = DB::table('items')
@@ -130,8 +212,12 @@ class AdminAppointmentController extends Controller
                 return 'Barang "' . ($item->name ?? 'Barang') . '" sedang dalam penyelenggaraan.';
             }
 
-            if ((int) ($item->quantity ?? 0) < (int) $quantity) {
-                return 'Stok barang "' . ($item->name ?? 'Barang') . '" tidak mencukupi.';
+            $originalQuantity = $this->getOriginalQuantityForItem($item);
+            $reservedByOtherAppointments = $this->getReservedQuantityByOthers($itemId, $appointment->id);
+            $availableForThisAppointment = max($originalQuantity - $reservedByOtherAppointments, 0);
+
+            if ((int) $quantity > $availableForThisAppointment) {
+                return 'Stok barang "' . ($item->name ?? 'Barang') . '" tidak mencukupi. Stok boleh digunakan: ' . $availableForThisAppointment . '.';
             }
         }
 
@@ -159,27 +245,26 @@ class AdminAppointmentController extends Controller
             }
 
             DB::table('appointment_items')->insert($insertData);
-
-            $item = DB::table('items')
-                ->where('id', $itemId)
-                ->lockForUpdate()
-                ->first();
-
-            DB::table('items')
-                ->where('id', $itemId)
-                ->update([
-                    'quantity' => (int) ($item->quantity ?? 0) - (int) $quantity,
-                ]);
-
-            $this->updateItemStatus($itemId);
         }
 
+        foreach ($affectedItemIds as $itemId) {
+            $this->recalculateItemStock($itemId);
+        }
+
+        $appointmentUpdate = [];
+
         if (Schema::hasColumn('appointments', 'stock_deducted')) {
+            $appointmentUpdate['stock_deducted'] = true;
+        }
+
+        if (Schema::hasColumn('appointments', 'updated_at')) {
+            $appointmentUpdate['updated_at'] = now();
+        }
+
+        if (!empty($appointmentUpdate)) {
             DB::table('appointments')
                 ->where('id', $appointment->id)
-                ->update([
-                    'stock_deducted' => true,
-                ]);
+                ->update($appointmentUpdate);
         }
 
         return null;
@@ -279,44 +364,19 @@ class AdminAppointmentController extends Controller
 
     private function restoreStockIfNeeded($appointment)
     {
-        $shouldRestore = true;
-
-        if (Schema::hasColumn('appointments', 'stock_deducted')) {
-            $shouldRestore = !empty($appointment->stock_deducted);
-        }
-
-        if (!$shouldRestore) {
+        if (!Schema::hasTable('appointment_items')) {
             return;
         }
 
-        $appointmentItems = DB::table('appointment_items')
+        $itemIds = DB::table('appointment_items')
             ->where('appointment_id', $appointment->id)
-            ->get();
+            ->pluck('item_id')
+            ->filter()
+            ->unique()
+            ->values();
 
-        foreach ($appointmentItems as $appointmentItem) {
-            $item = DB::table('items')
-                ->where('id', $appointmentItem->item_id)
-                ->first();
-
-            if (!$item) {
-                continue;
-            }
-
-            $newQuantity = (int) ($item->quantity ?? 0) + (int) ($appointmentItem->quantity ?? 0);
-
-            $itemUpdate = [
-                'quantity' => $newQuantity,
-            ];
-
-            if (Schema::hasColumn('items', 'updated_at')) {
-                $itemUpdate['updated_at'] = now();
-            }
-
-            DB::table('items')
-                ->where('id', $appointmentItem->item_id)
-                ->update($itemUpdate);
-
-            $this->updateItemStatus($appointmentItem->item_id);
+        foreach ($itemIds as $itemId) {
+            $this->recalculateItemStock($itemId);
         }
 
         if (Schema::hasColumn('appointments', 'stock_deducted')) {
@@ -334,12 +394,20 @@ class AdminAppointmentController extends Controller
         }
     }
 
+
     public function index(Request $request)
     {
         $search = $request->search ?? '';
         $selectedStatus = $request->status ?? 'all';
 
         $query = DB::table('appointments');
+
+        if (Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+            $query->where(function ($q) {
+                $q->whereNull('hidden_from_appointment_management')
+                  ->orWhere('hidden_from_appointment_management', false);
+            });
+        }
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -413,21 +481,23 @@ class AdminAppointmentController extends Controller
             $appointment->has_rental_record = isset($rentalRecordLookup[$appointment->id]);
         }
 
-        $pendingCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Pending')->count()
-            : 0;
+        $countQuery = function ($status) {
+            $q = DB::table('appointments')->where('status', $status);
 
-        $confirmedCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Confirmed')->count()
-            : 0;
+            if (Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+                $q->where(function ($x) {
+                    $x->whereNull('hidden_from_appointment_management')
+                      ->orWhere('hidden_from_appointment_management', false);
+                });
+            }
 
-        $cancelledCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Cancelled')->count()
-            : 0;
+            return $q->count();
+        };
 
-        $completedCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Completed')->count()
-            : 0;
+        $pendingCount = Schema::hasColumn('appointments', 'status') ? $countQuery('Pending') : 0;
+        $confirmedCount = Schema::hasColumn('appointments', 'status') ? $countQuery('Confirmed') : 0;
+        $cancelledCount = Schema::hasColumn('appointments', 'status') ? $countQuery('Cancelled') : 0;
+        $completedCount = Schema::hasColumn('appointments', 'status') ? $countQuery('Completed') : 0;
 
         $adminName = $this->adminName();
 
@@ -482,51 +552,34 @@ class AdminAppointmentController extends Controller
         DB::beginTransaction();
 
         try {
-            $stockAlreadyDeducted = false;
+            $appointmentItems = DB::table('appointment_items')
+                ->where('appointment_id', $appointment->id)
+                ->get();
 
-            if (Schema::hasColumn('appointments', 'stock_deducted')) {
-                $stockAlreadyDeducted = !empty($appointment->stock_deducted);
-            }
+            foreach ($appointmentItems as $appointmentItem) {
+                $item = DB::table('items')
+                    ->where('id', $appointmentItem->item_id)
+                    ->lockForUpdate()
+                    ->first();
 
-            if (!$stockAlreadyDeducted) {
-                $appointmentItems = DB::table('appointment_items')
-                    ->where('appointment_id', $appointment->id)
-                    ->get();
+                if (!$item) {
+                    DB::rollBack();
+                    return back()->with('error', 'Barang tidak dijumpai.');
+                }
 
-                foreach ($appointmentItems as $appointmentItem) {
-                    $item = DB::table('items')
-                        ->where('id', $appointmentItem->item_id)
-                        ->lockForUpdate()
-                        ->first();
+                if (($item->status ?? '') === 'Under Maintenance') {
+                    DB::rollBack();
+                    return back()->with('error', 'Barang "' . ($item->name ?? 'Barang') . '" sedang dalam penyelenggaraan.');
+                }
 
-                    if (!$item) {
-                        DB::rollBack();
-                        return back()->with('error', 'Barang tidak dijumpai.');
-                    }
+                $originalQuantity = $this->getOriginalQuantityForItem($item);
+                $reservedByOtherAppointments = $this->getReservedQuantityByOthers($appointmentItem->item_id, $appointment->id);
+                $availableForThisAppointment = max($originalQuantity - $reservedByOtherAppointments, 0);
+                $bookedQuantity = (int) ($appointmentItem->quantity ?? 0);
 
-                    $currentQuantity = (int) ($item->quantity ?? 0);
-                    $bookedQuantity = (int) ($appointmentItem->quantity ?? 0);
-
-                    if ($currentQuantity < $bookedQuantity) {
-                        DB::rollBack();
-                        return back()->with('error', 'Stok barang "' . ($item->name ?? 'Barang') . '" tidak mencukupi.');
-                    }
-
-                    $newQuantity = $currentQuantity - $bookedQuantity;
-
-                    $itemUpdate = [
-                        'quantity' => $newQuantity,
-                    ];
-
-                    if (Schema::hasColumn('items', 'updated_at')) {
-                        $itemUpdate['updated_at'] = now();
-                    }
-
-                    DB::table('items')
-                        ->where('id', $appointmentItem->item_id)
-                        ->update($itemUpdate);
-
-                    $this->updateItemStatus($appointmentItem->item_id);
+                if ($bookedQuantity > $availableForThisAppointment) {
+                    DB::rollBack();
+                    return back()->with('error', 'Stok barang "' . ($item->name ?? 'Barang') . '" tidak mencukupi. Stok boleh digunakan: ' . $availableForThisAppointment . '.');
                 }
             }
 
@@ -539,13 +592,8 @@ class AdminAppointmentController extends Controller
             $this->setAppointmentUpdateColumn($appointmentUpdate, 'appointment_start_time', $request->appointment_start_time);
             $this->setAppointmentUpdateColumn($appointmentUpdate, 'appointment_end_time', $request->appointment_end_time);
             $this->setAppointmentUpdateColumn($appointmentUpdate, 'return_date', $returnDate);
-
-            // Tarikh sebenar admin tekan sahkan / ubah tarikh.
             $this->setAppointmentUpdateColumn($appointmentUpdate, 'appointment_date_confirmed_on', now()->toDateString());
-
-            // Column lama, kalau masih digunakan oleh view atau app.
             $this->setAppointmentUpdateColumn($appointmentUpdate, 'appointment_confirmed_on', now());
-
             $this->setAppointmentUpdateColumn($appointmentUpdate, 'stock_deducted', true);
             $this->setAppointmentUpdateColumn($appointmentUpdate, 'updated_at', now());
 
@@ -555,9 +603,13 @@ class AdminAppointmentController extends Controller
                     ->update($appointmentUpdate);
             }
 
+            foreach ($appointmentItems as $appointmentItem) {
+                $this->recalculateItemStock($appointmentItem->item_id);
+            }
+
             DB::commit();
 
-            return redirect('/admin/appointments/' . $appointment->id)->with('success', 'Temu janji berjaya disahkan.');
+            return redirect('/admin/appointments/' . $appointment->id)->with('success', 'Temu janji berjaya disahkan. Stok telah dikemaskini.');
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -572,7 +624,7 @@ class AdminAppointmentController extends Controller
         $rentalRecord = $this->getRentalRecord($id);
 
         if ($rentalRecord) {
-             return back()->with('error', 'Temu janji ini tidak boleh dibatalkan kerana rekod sewaan telah dikemaskini.');
+            return back()->with('error', 'Temu janji ini tidak boleh dibatalkan kerana rekod sewaan telah dikemaskini.');
         }
 
         if (($appointment->status ?? '') === 'Completed') {
@@ -582,33 +634,42 @@ class AdminAppointmentController extends Controller
         DB::beginTransaction();
 
         try {
-            $this->restoreStockIfNeeded($appointment);
+            $itemIds = DB::table('appointment_items')
+                ->where('appointment_id', $appointment->id)
+                ->pluck('item_id')
+                ->filter()
+                ->unique()
+                ->values();
 
             $appointmentUpdate = [];
 
-           if (Schema::hasColumn('appointments', 'status')) {
-             $appointmentUpdate['status'] = 'Cancelled';
+            if (Schema::hasColumn('appointments', 'status')) {
+                $appointmentUpdate['status'] = 'Cancelled';
             }
 
-           if (Schema::hasColumn('appointments', 'cancelled_at')) {
-            $appointmentUpdate['cancelled_at'] = now();
-           }
+            if (Schema::hasColumn('appointments', 'cancelled_at')) {
+                $appointmentUpdate['cancelled_at'] = now();
+            }
 
-if (Schema::hasColumn('appointments', 'cancelled_on')) {
-    $appointmentUpdate['cancelled_on'] = now();
-}
+            if (Schema::hasColumn('appointments', 'cancelled_on')) {
+                $appointmentUpdate['cancelled_on'] = now();
+            }
 
-if (Schema::hasColumn('appointments', 'cancelled_by')) {
-    $appointmentUpdate['cancelled_by'] = 'Admin';
-}
+            if (Schema::hasColumn('appointments', 'cancelled_by')) {
+                $appointmentUpdate['cancelled_by'] = 'Admin';
+            }
 
-if (Schema::hasColumn('appointments', 'cancellation_reason')) {
-    $appointmentUpdate['cancellation_reason'] = request('cancellation_reason') ?? 'Dibatalkan oleh admin.';
-}
+            if (Schema::hasColumn('appointments', 'cancellation_reason')) {
+                $appointmentUpdate['cancellation_reason'] = request('cancellation_reason') ?? 'Dibatalkan oleh admin.';
+            }
 
-if (Schema::hasColumn('appointments', 'updated_at')) {
-    $appointmentUpdate['updated_at'] = now();
-}
+            if (Schema::hasColumn('appointments', 'stock_deducted')) {
+                $appointmentUpdate['stock_deducted'] = false;
+            }
+
+            if (Schema::hasColumn('appointments', 'updated_at')) {
+                $appointmentUpdate['updated_at'] = now();
+            }
 
             if (!empty($appointmentUpdate)) {
                 DB::table('appointments')
@@ -616,9 +677,13 @@ if (Schema::hasColumn('appointments', 'updated_at')) {
                     ->update($appointmentUpdate);
             }
 
+            foreach ($itemIds as $itemId) {
+                $this->recalculateItemStock($itemId);
+            }
+
             DB::commit();
 
-            return redirect('/admin/appointments')->with('success', 'Temu janji berjaya dibatalkan.');
+            return redirect('/admin/appointments')->with('success', 'Temu janji berjaya dibatalkan dan stok barang telah dikembalikan.');
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -628,47 +693,61 @@ if (Schema::hasColumn('appointments', 'updated_at')) {
 
     public function bulkDelete(Request $request)
     {
-        $ids = $request->appointment_ids ?? [];
+        $ids = $request->appointment_ids ?? $request->selected_ids ?? $request->record_ids ?? [];
+
+        if (!is_array($ids)) {
+            $ids = [];
+        }
+
+        $ids = array_values(array_filter($ids));
 
         if (empty($ids)) {
-            return back()->with('error', 'Sila pilih temu janji yang ingin dipadam.');
+            return back()->with('error', 'Sila pilih temu janji yang ingin dipadam daripada paparan.');
         }
 
-        DB::beginTransaction();
-
-        try {
-            foreach ($ids as $id) {
-                $appointment = DB::table('appointments')->where('id', $id)->first();
-
-                if ($appointment) {
-                    $this->restoreStockIfNeeded($appointment);
-
-                    if (Schema::hasTable('appointment_items')) {
-                        DB::table('appointment_items')
-                            ->where('appointment_id', $id)
-                            ->delete();
-                    }
-
-                    if (Schema::hasTable('rental_records')) {
-                        DB::table('rental_records')
-                            ->where('appointment_id', $id)
-                            ->delete();
-                    }
-
-                    DB::table('appointments')
-                        ->where('id', $id)
-                        ->delete();
-                }
-            }
-
-            DB::commit();
-
-            return back()->with('success', 'Temu janji yang dipilih berjaya dipadam.');
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return back()->with('error', 'Ralat berlaku semasa memadam temu janji.');
+        if (!Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+            return back()->with('error', 'Column hidden_from_appointment_management belum wujud. Sila run SQL yang diberikan dahulu.');
         }
+
+        $count = DB::table('appointments')
+            ->whereIn('id', $ids)
+            ->update([
+                'hidden_from_appointment_management' => true,
+                'updated_at' => now(),
+            ]);
+
+        return back()->with('success', $count . ' temu janji telah dipadam daripada paparan Pengurusan Temu Janji sahaja. Rekod sewaan tidak terjejas.');
+    }
+
+    public function deleteByYear(Request $request)
+    {
+        $year = $request->delete_year ?? null;
+
+        if (empty($year)) {
+            return back()->with('error', 'Sila pilih tahun untuk dipadam.');
+        }
+
+        if (!Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+            return back()->with('error', 'Column hidden_from_appointment_management belum wujud. Sila run SQL yang diberikan dahulu.');
+        }
+
+        $dateColumn = Schema::hasColumn('appointments', 'pickup_date') ? 'pickup_date' : 'created_at';
+
+        $query = DB::table('appointments')->whereYear($dateColumn, (int) $year);
+
+        if (Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+            $query->where(function ($q) {
+                $q->whereNull('hidden_from_appointment_management')
+                  ->orWhere('hidden_from_appointment_management', false);
+            });
+        }
+
+        $count = $query->update([
+            'hidden_from_appointment_management' => true,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', $count . ' temu janji bagi tahun ' . $year . ' telah dipadam daripada paparan Pengurusan Temu Janji sahaja.');
     }
 
     public function record($id)
@@ -810,11 +889,11 @@ if (Schema::hasColumn('appointments', 'updated_at')) {
 
             DB::commit();
 
-            return redirect('/admin/appointments')->with('success', 'Rekod sewaan berjaya dikemaskini.');
+            return redirect('/admin/appointments')->with('success', 'Rekod sewaan berjaya dikemaskini. Jika item dipadam atau kuantiti diubah, stok barang telah dikira semula.');
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'Ralat berlaku semasa mengemaskini rekod sewaan.');
+            return back()->with('error', 'Ralat berlaku semasa mengemaskini rekod sewaan: ' . $e->getMessage());
         }
     }
 

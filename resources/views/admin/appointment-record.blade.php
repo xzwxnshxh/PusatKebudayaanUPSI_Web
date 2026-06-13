@@ -84,6 +84,19 @@
             border: 1px solid #bbf7d0;
         }
 
+
+
+        .alert-info {
+            background: #eff6ff;
+            color: #123f84;
+            padding: 14px 16px;
+            border-radius: 14px;
+            margin-bottom: 18px;
+            font-weight: bold;
+            line-height: 1.5;
+            border: 1px solid #bfdbfe;
+        }
+
         .card {
             background: white;
             border-radius: 22px;
@@ -383,7 +396,7 @@
         </div>
     </div>
 
-    <form action="/admin/appointments/{{ $appointment->id }}/record" method="POST" enctype="multipart/form-data">
+    <form id="recordForm" action="/admin/appointments/{{ $appointment->id }}/record" method="POST" enctype="multipart/form-data">
         @csrf
 
         <div class="card">
@@ -443,6 +456,10 @@
             <div class="card-body">
                 <div class="note-box">
                     Jika pelanggan menambah barang atau mengubah kuantiti, kemaskini di sini. Sistem akan memulangkan stok lama dahulu, kemudian menolak stok baharu mengikut senarai terkini.
+                </div>
+
+                <div id="deleteNotice" class="alert-info" style="display:none;">
+                    Item telah dipadam daripada senarai. Tekan <b>KEMASKINI REKOD</b> untuk simpan perubahan dan sistem akan mengembalikan stok item yang dipadam.
                 </div>
 
                 <div class="table-wrapper">
@@ -596,6 +613,8 @@
         });
     }
 
+    let hasDeletedItemRow = false;
+
     function addItemRow() {
         const template = document.getElementById('itemRowTemplate');
         const clone = template.content.cloneNode(true);
@@ -612,7 +631,48 @@
             return;
         }
 
-        button.closest('tr').remove();
+        const row = button.closest('tr');
+        const selectedItem = row.querySelector('select[name="item_ids[]"]');
+        const itemName = selectedItem && selectedItem.options[selectedItem.selectedIndex]
+            ? selectedItem.options[selectedItem.selectedIndex].text.trim()
+            : 'item ini';
+
+        const confirmDelete = confirm('Padam ' + itemName + ' daripada senarai?\n\nStok akan dikembalikan selepas anda tekan KEMASKINI REKOD.');
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        row.remove();
+        hasDeletedItemRow = true;
+
+        const notice = document.getElementById('deleteNotice');
+        if (notice) {
+            notice.style.display = 'block';
+        }
+
+        alert('Item telah dipadam daripada senarai. Tekan KEMASKINI REKOD untuk simpan perubahan dan kembalikan stok.');
+    }
+
+    const recordForm = document.getElementById('recordForm');
+    if (recordForm) {
+        recordForm.addEventListener('submit', function (event) {
+            const rows = document.querySelectorAll('#itemRows tr');
+
+            if (rows.length <= 0) {
+                event.preventDefault();
+                alert('Sekurang-kurangnya satu item perlu ada.');
+                return;
+            }
+
+            if (hasDeletedItemRow) {
+                const proceed = confirm('Anda telah memadam item daripada senarai. Sistem akan mengira semula stok selepas rekod dikemaskini. Teruskan?');
+
+                if (!proceed) {
+                    event.preventDefault();
+                }
+            }
+        });
     }
 
     refreshAllRows();
