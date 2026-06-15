@@ -170,7 +170,7 @@
 
         .summary-grid {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(5, 1fr);
             gap: 22px;
             margin-bottom: 28px;
         }
@@ -282,6 +282,18 @@
 
         .confirmed-card .summary-line {
             background: #22c55e;
+        }
+
+        .not-returned-card {
+            background: linear-gradient(135deg, #ffedd5, #ffffff);
+        }
+
+        .not-returned-card::after {
+            background: #fdba74;
+        }
+
+        .not-returned-card .summary-line {
+            background: #f97316;
         }
 
         .cancelled-card {
@@ -590,6 +602,11 @@
             color: #1d4ed8;
         }
 
+        .not-returned {
+            background: #ffedd5;
+            color: #c2410c;
+        }
+
         .cancelled {
             background: #fee2e2;
             color: #991b1b;
@@ -776,6 +793,18 @@
                 </div>
             </div>
 
+            <div class="summary-card not-returned-card">
+                <div class="summary-content">
+                    <div class="summary-top">
+                        <h3 class="summary-title">Not Returned</h3>
+                        <div class="summary-icon">📦</div>
+                    </div>
+                    <div class="summary-number">{{ $notReturnedCount ?? 0 }}</div>
+                    <p class="summary-desc">Barang telah disewa tetapi belum dipulangkan.</p>
+                    <div class="summary-line"></div>
+                </div>
+            </div>
+
             <div class="summary-card cancelled-card">
                 <div class="summary-content">
                     <div class="summary-top">
@@ -897,10 +926,14 @@
                                         : '-';
 
                                     $statusText = strtolower(trim($appointment->status ?? ''));
+                                    $hasRentalUpdateForComplete = !empty($appointment->has_rental_record);
+                                    $isNotReturned = $statusText === 'confirmed' && $hasRentalUpdateForComplete;
 
                                     $statusClass = 'pending';
 
-                                    if ($statusText === 'confirmed') {
+                                    if ($isNotReturned) {
+                                        $statusClass = 'not-returned';
+                                    } elseif ($statusText === 'confirmed') {
                                         $statusClass = 'confirmed';
                                     } elseif ($statusText === 'cancelled') {
                                         $statusClass = 'cancelled';
@@ -908,25 +941,11 @@
                                         $statusClass = 'completed';
                                     }
 
-                                    /*
-                                        Mark as Completed hanya muncul selepas Update Details / Kemaskini Rekod.
-                                        Syarat:
-                                        1. Status masih Confirmed.
-                                        2. Rekod sewaan sudah wujud.
-                                        3. Ada bukti rekod dikemaskini seperti jumlah harga, bayaran PAID atau fail invois.
-                                    */
-                                    $priceForComplete = (float) ($appointment->price ?? $appointment->total_price ?? 0);
-                                    $paymentForComplete = strtolower(trim($appointment->payment_status ?? ''));
-                                    $hasInvoiceForComplete = !empty($appointment->invoice_file)
-                                        || !empty($appointment->invoice_url)
-                                        || !empty($appointment->file_url)
-                                        || !empty($appointment->receipt_url);
+                                    $displayStatus = $isNotReturned
+                                        ? 'Not Returned'
+                                        : ($appointment->status ?? '-');
 
-                                    // Mark as Completed hanya muncul selepas Kemaskini Rekod.
-                                    // Controller akan set has_rental_record berdasarkan rekod sebenar dalam table rental_records.
-                                    $hasRentalUpdateForComplete = !empty($appointment->has_rental_record);
-
-                                    $canMarkCompleted = $statusText === 'confirmed' && $hasRentalUpdateForComplete;
+                                    $canMarkCompleted = $isNotReturned;
                                 @endphp
 
                                 <tr class="appointment-row" onclick="toggleRowIfSelectMode(this)">
@@ -966,7 +985,7 @@
 
                                     <td>
                                         <span class="status-badge {{ $statusClass }}">
-                                            {{ $appointment->status }}
+                                            {{ $displayStatus }}
                                         </span>
                                     </td>
 

@@ -584,9 +584,35 @@ class AdminAppointmentController extends Controller
             ? DB::table('appointments')->where('status', 'Pending')->count()
             : 0;
 
-        $confirmedCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Confirmed')->count()
-            : 0;
+        $notReturnedCount = 0;
+
+        if (Schema::hasColumn('appointments', 'status')) {
+            if (Schema::hasTable('rental_records') && Schema::hasColumn('rental_records', 'appointment_id')) {
+                $notReturnedCount = DB::table('appointments')
+                    ->where('appointments.status', 'Confirmed')
+                    ->whereExists(function ($q) {
+                        $q->select(DB::raw(1))
+                            ->from('rental_records')
+                            ->whereColumn('rental_records.appointment_id', 'appointments.id');
+                    })
+                    ->count();
+
+                $confirmedCount = DB::table('appointments')
+                    ->where('appointments.status', 'Confirmed')
+                    ->whereNotExists(function ($q) {
+                        $q->select(DB::raw(1))
+                            ->from('rental_records')
+                            ->whereColumn('rental_records.appointment_id', 'appointments.id');
+                    })
+                    ->count();
+            } else {
+                $confirmedCount = DB::table('appointments')
+                    ->where('status', 'Confirmed')
+                    ->count();
+            }
+        } else {
+            $confirmedCount = 0;
+        }
 
         $cancelledCount = Schema::hasColumn('appointments', 'status')
             ? DB::table('appointments')->where('status', 'Cancelled')->count()
@@ -602,6 +628,7 @@ class AdminAppointmentController extends Controller
             'appointments',
             'pendingCount',
             'confirmedCount',
+            'notReturnedCount',
             'cancelledCount',
             'completedCount',
             'selectedStatus',
