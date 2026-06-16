@@ -523,6 +523,22 @@ class AdminRentalRecordController extends Controller
                 $selectColumns[] = DB::raw("null as programme");
             }
 
+            if ($this->hasColumn('appointments', 'staff_no')) {
+    $selectColumns[] = 'a.staff_no';
+} elseif ($this->hasColumn('rental_records', 'staff_no')) {
+    $selectColumns[] = 'rr.staff_no';
+} else {
+    $selectColumns[] = DB::raw("null as staff_no");
+}
+
+if ($this->hasColumn('appointments', 'ptj')) {
+    $selectColumns[] = 'a.ptj';
+} elseif ($this->hasColumn('rental_records', 'ptj')) {
+    $selectColumns[] = 'rr.ptj';
+} else {
+    $selectColumns[] = DB::raw("null as ptj");
+}
+
             if ($this->hasColumn('appointments', 'pickup_date')) {
                 $selectColumns[] = 'a.pickup_date';
             } else {
@@ -605,15 +621,20 @@ class AdminRentalRecordController extends Controller
                 $tableRecords = $tableRecords->filter(function ($record) use ($searchLower) {
                     $clientName = strtolower($record->client_name ?? '');
                     $matricNo = strtolower($record->matric_no ?? '');
-                    $programme = strtolower($record->programme ?? '');
-                    $itemNames = strtolower($record->item_names ?? '');
-                    $categoryNames = strtolower($record->category_names ?? '');
+$programme = strtolower($record->programme ?? '');
+$staffNo = strtolower($record->staff_no ?? '');
+$ptj = strtolower($record->ptj ?? '');
+$itemNames = strtolower($record->item_names ?? '');
+$categoryNames = strtolower($record->category_names ?? '');
 
-                    return str_contains($clientName, $searchLower)
-                        || str_contains($matricNo, $searchLower)
-                        || str_contains($programme, $searchLower)
-                        || str_contains($itemNames, $searchLower)
-                        || str_contains($categoryNames, $searchLower);
+                   return str_contains($clientName, $searchLower)
+    || str_contains($matricNo, $searchLower)
+    || str_contains($programme, $searchLower)
+    || str_contains($staffNo, $searchLower)
+    || str_contains($ptj, $searchLower)
+    || str_contains($itemNames, $searchLower)
+    || str_contains($categoryNames, $searchLower);
+    
                 })->values();
             }
         }

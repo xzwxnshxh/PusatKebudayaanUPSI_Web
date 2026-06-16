@@ -587,29 +587,36 @@ class AdminAppointmentController extends Controller
         $notReturnedCount = 0;
 
         if (Schema::hasColumn('appointments', 'status')) {
-            if (Schema::hasTable('rental_records') && Schema::hasColumn('rental_records', 'appointment_id')) {
-                $notReturnedCount = DB::table('appointments')
-                    ->where('appointments.status', 'Confirmed')
-                    ->whereExists(function ($q) {
-                        $q->select(DB::raw(1))
-                            ->from('rental_records')
-                            ->whereColumn('rental_records.appointment_id', 'appointments.id');
-                    })
-                    ->count();
+            $totalConfirmedCount = DB::table('appointments')
+                ->where('appointments.status', 'Confirmed')
+                ->count();
 
-                $confirmedCount = DB::table('appointments')
-                    ->where('appointments.status', 'Confirmed')
-                    ->whereNotExists(function ($q) {
-                        $q->select(DB::raw(1))
-                            ->from('rental_records')
-                            ->whereColumn('rental_records.appointment_id', 'appointments.id');
-                    })
-                    ->count();
-            } else {
-                $confirmedCount = DB::table('appointments')
-                    ->where('status', 'Confirmed')
-                    ->count();
+            if (Schema::hasTable('rental_records') && Schema::hasColumn('rental_records', 'appointment_id')) {
+                $todayDate = Carbon::today()->toDateString();
+                $rentalRecordHasReturnDate = Schema::hasColumn('rental_records', 'return_date');
+                $appointmentHasReturnDate = Schema::hasColumn('appointments', 'return_date');
+
+                if ($rentalRecordHasReturnDate || $appointmentHasReturnDate) {
+                    $notReturnedCount = DB::table('appointments')
+                        ->where('appointments.status', 'Confirmed')
+                        ->whereExists(function ($q) use ($todayDate, $rentalRecordHasReturnDate, $appointmentHasReturnDate) {
+                            $q->select(DB::raw(1))
+                                ->from('rental_records')
+                                ->whereColumn('rental_records.appointment_id', 'appointments.id');
+
+                            if ($rentalRecordHasReturnDate && $appointmentHasReturnDate) {
+                                $q->whereRaw('COALESCE(rental_records.return_date, appointments.return_date)::date < ?', [$todayDate]);
+                            } elseif ($rentalRecordHasReturnDate) {
+                                $q->whereDate('rental_records.return_date', '<', $todayDate);
+                            } elseif ($appointmentHasReturnDate) {
+                                $q->whereDate('appointments.return_date', '<', $todayDate);
+                            }
+                        })
+                        ->count();
+                }
             }
+
+            $confirmedCount = max(0, $totalConfirmedCount - $notReturnedCount);
         } else {
             $confirmedCount = 0;
         }
@@ -923,6 +930,134 @@ class AdminAppointmentController extends Controller
     public function storeRecord(Request $request, $id)
     {
         $appointment = $this->findAppointment($id);
+        $submitAction = $request->input('submit_action', 'update_record');
+
+        if ($submitAction === 'upload_invoice') {
+            if (!$request->hasFile('invoice_file')) {
+                return back()->with('error', 'Sila pilih fail invois / bukti bayaran terlebih dahulu.');
+            }
+
+            $request->validate([
+                'invoice_file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            ]);
+
+            DB::beginTransaction();
+
+            try {
+                $existingRecord = $this->getRentalRecord($appointment->id);
+                $currentInvoiceFile = $this->getCurrentInvoiceFile($appointment, $existingRecord);
+                $invoicePath = $this->storeInvoiceFile($request, $currentInvoiceFile);
+
+                $appointmentUpdate = [];
+
+                foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
+                    if (Schema::hasColumn('appointments', $column)) {
+                        $appointmentUpdate[$column] = $invoicePath;
+                    }
+                }
+
+                if (Schema::hasColumn('appointments', 'updated_at')) {
+                    $appointmentUpdate['updated_at'] = now();
+                }
+
+                if (!empty($appointmentUpdate)) {
+                    DB::table('appointments')
+                        ->where('id', $appointment->id)
+                        ->update($appointmentUpdate);
+                }
+
+                if ($existingRecord) {
+                    $rentalRecordUpdate = [];
+
+                    foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
+                        if (Schema::hasColumn('rental_records', $column)) {
+                            $rentalRecordUpdate[$column] = $invoicePath;
+                        }
+                    }
+
+                    if (Schema::hasColumn('rental_records', 'updated_at')) {
+                        $rentalRecordUpdate['updated_at'] = now();
+                    }
+
+                    if (!empty($rentalRecordUpdate)) {
+                        DB::table('rental_records')
+                            ->where('appointment_id', $appointment->id)
+                            ->update($rentalRecordUpdate);
+                    }
+                }
+
+                DB::commit();
+
+                return back()->with('success', 'Fail invois / bukti bayaran berjaya dimuat naik.');
+            } catch (\Exception $e) {
+                DB::rollBack();
+
+                return back()->with('error', 'Ralat berlaku semasa memuat naik fail invois / bukti bayaran: ' . $e->getMessage());
+            }
+        }
+
+        if ($submitAction === 'delete_invoice') {
+            DB::beginTransaction();
+
+            try {
+                $existingRecord = $this->getRentalRecord($appointment->id);
+                $currentInvoiceFile = $this->getCurrentInvoiceFile($appointment, $existingRecord);
+
+                if (empty($currentInvoiceFile)) {
+                    DB::rollBack();
+
+                    return back()->with('error', 'Tiada fail invois / bukti bayaran untuk dipadam.');
+                }
+
+                $this->deleteInvoiceFile($currentInvoiceFile);
+
+                $appointmentUpdate = [];
+
+                foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
+                    if (Schema::hasColumn('appointments', $column)) {
+                        $appointmentUpdate[$column] = null;
+                    }
+                }
+
+                if (Schema::hasColumn('appointments', 'updated_at')) {
+                    $appointmentUpdate['updated_at'] = now();
+                }
+
+                if (!empty($appointmentUpdate)) {
+                    DB::table('appointments')
+                        ->where('id', $appointment->id)
+                        ->update($appointmentUpdate);
+                }
+
+                if ($existingRecord) {
+                    $rentalRecordUpdate = [];
+
+                    foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
+                        if (Schema::hasColumn('rental_records', $column)) {
+                            $rentalRecordUpdate[$column] = null;
+                        }
+                    }
+
+                    if (Schema::hasColumn('rental_records', 'updated_at')) {
+                        $rentalRecordUpdate['updated_at'] = now();
+                    }
+
+                    if (!empty($rentalRecordUpdate)) {
+                        DB::table('rental_records')
+                            ->where('appointment_id', $appointment->id)
+                            ->update($rentalRecordUpdate);
+                    }
+                }
+
+                DB::commit();
+
+                return back()->with('success', 'Fail invois / bukti bayaran lama berjaya dipadam.');
+            } catch (\Exception $e) {
+                DB::rollBack();
+
+                return back()->with('error', 'Ralat berlaku semasa memadam fail invois / bukti bayaran: ' . $e->getMessage());
+            }
+        }
 
         $request->validate([
             'total_price' => 'required|numeric|min:0',

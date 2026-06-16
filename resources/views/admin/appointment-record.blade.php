@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ms">
 <head>
@@ -700,6 +701,30 @@
     </tr>
 </template>
 
+@if(session('success'))
+<script>
+    window.addEventListener('DOMContentLoaded', function () {
+        alert(@json(session('success')));
+    });
+</script>
+@endif
+
+@if(session('error'))
+<script>
+    window.addEventListener('DOMContentLoaded', function () {
+        alert(@json(session('error')));
+    });
+</script>
+@endif
+
+@if($errors->any())
+<script>
+    window.addEventListener('DOMContentLoaded', function () {
+        alert(@json($errors->first()));
+    });
+</script>
+@endif
+
 <script>
     function updateItemInfo(select) {
         const selected = select.options[select.selectedIndex];
@@ -787,6 +812,14 @@
         }
 
         setSubmitAction(action);
+
+        if (action === 'upload_invoice' || action === 'delete_invoice') {
+            form.setAttribute('novalidate', 'novalidate');
+            form.submit();
+            return;
+        }
+
+        form.removeAttribute('novalidate');
         form.requestSubmit();
     }
 
@@ -849,6 +882,8 @@
         if (fileInput) {
             fileInput.value = '';
         }
+
+        alert('Pilihan fail telah dibuang. Tiada fail dimuat naik.');
     }
 
     function markInvoiceFileForDelete() {

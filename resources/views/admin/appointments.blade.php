@@ -927,7 +927,20 @@
 
                                     $statusText = strtolower(trim($appointment->status ?? ''));
                                     $hasRentalUpdateForComplete = !empty($appointment->has_rental_record);
-                                    $isNotReturned = $statusText === 'confirmed' && $hasRentalUpdateForComplete;
+                                    $expectedReturnDateValue = $appointment->return_date ?? null;
+                                    $isOverdueReturn = false;
+
+                                    if (!empty($expectedReturnDateValue)) {
+                                        try {
+                                            $isOverdueReturn = \Carbon\Carbon::parse($expectedReturnDateValue)
+                                                ->startOfDay()
+                                                ->lt(\Carbon\Carbon::today());
+                                        } catch (\Exception $e) {
+                                            $isOverdueReturn = false;
+                                        }
+                                    }
+
+                                    $isNotReturned = $statusText === 'confirmed' && $hasRentalUpdateForComplete && $isOverdueReturn;
 
                                     $statusClass = 'pending';
 
@@ -945,7 +958,7 @@
                                         ? 'Not Returned'
                                         : ($appointment->status ?? '-');
 
-                                    $canMarkCompleted = $isNotReturned;
+                                    $canMarkCompleted = $statusText === 'confirmed' && $hasRentalUpdateForComplete;
                                 @endphp
 
                                 <tr class="appointment-row" onclick="toggleRowIfSelectMode(this)">
