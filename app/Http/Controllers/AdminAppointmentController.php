@@ -127,7 +127,6 @@ class AdminAppointmentController extends Controller
 
         if ($request->boolean('remove_invoice_file')) {
             $this->deleteInvoiceFile($invoiceFile);
-            $invoiceFile = null;
         }
 
         if ($request->hasFile('invoice_file')) {
@@ -135,7 +134,7 @@ class AdminAppointmentController extends Controller
 
             $file = $request->file('invoice_file');
             $storedPath = $file->store('invoices', 'public');
-            $invoiceFile = route('invoices.public', basename($storedPath));
+            $invoiceFile = '/invoices/' . basename($storedPath);
         }
 
         return $invoiceFile;
@@ -1009,66 +1008,7 @@ class AdminAppointmentController extends Controller
         }
 
         if ($submitAction === 'delete_invoice') {
-            DB::beginTransaction();
-
-            try {
-                $existingRecord = $this->getRentalRecord($appointment->id);
-                $currentInvoiceFile = $this->getCurrentInvoiceFile($appointment, $existingRecord);
-
-                if (empty($currentInvoiceFile)) {
-                    DB::rollBack();
-
-                    return back()->with('error', 'Tiada fail invois / bukti bayaran untuk dipadam.');
-                }
-
-                $this->deleteInvoiceFile($currentInvoiceFile);
-
-                $appointmentUpdate = [];
-
-                foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                    if (Schema::hasColumn('appointments', $column)) {
-                        $appointmentUpdate[$column] = null;
-                    }
-                }
-
-                if (Schema::hasColumn('appointments', 'updated_at')) {
-                    $appointmentUpdate['updated_at'] = now();
-                }
-
-                if (!empty($appointmentUpdate)) {
-                    DB::table('appointments')
-                        ->where('id', $appointment->id)
-                        ->update($appointmentUpdate);
-                }
-
-                if ($existingRecord) {
-                    $rentalRecordUpdate = [];
-
-                    foreach (['invoice_file', 'invoice_url', 'file_url', 'receipt_url'] as $column) {
-                        if (Schema::hasColumn('rental_records', $column)) {
-                            $rentalRecordUpdate[$column] = null;
-                        }
-                    }
-
-                    if (Schema::hasColumn('rental_records', 'updated_at')) {
-                        $rentalRecordUpdate['updated_at'] = now();
-                    }
-
-                    if (!empty($rentalRecordUpdate)) {
-                        DB::table('rental_records')
-                            ->where('appointment_id', $appointment->id)
-                            ->update($rentalRecordUpdate);
-                    }
-                }
-
-                DB::commit();
-
-                return back()->with('success', 'Fail invois / bukti bayaran lama berjaya dipadam.');
-            } catch (\Exception $e) {
-                DB::rollBack();
-
-                return back()->with('error', 'Ralat berlaku semasa memadam fail invois / bukti bayaran: ' . $e->getMessage());
-            }
+            return back()->with('success', 'Invois dikekalkan untuk rekod dan tidak dipadam supaya pautan invois sentiasa boleh dibuka.');
         }
 
         $request->validate([

@@ -385,8 +385,11 @@
     $currentInvoiceFile = $rentalRecord->invoice_file
         ?? $rentalRecord->invoice_url
         ?? $rentalRecord->file_url
+        ?? $rentalRecord->receipt_url
         ?? $appointment->invoice_file
         ?? $appointment->invoice_url
+        ?? $appointment->file_url
+        ?? $appointment->receipt_url
         ?? null;
 
     $currentInvoiceUrl = '';
@@ -394,7 +397,7 @@
     if (!empty($currentInvoiceFile)) {
         $currentInvoicePath = ltrim(str_replace('\\', '/', parse_url($currentInvoiceFile, PHP_URL_PATH) ?: $currentInvoiceFile), '/');
 
-        foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+        foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
             if (str_starts_with($currentInvoicePath, $prefix)) {
                 $currentInvoicePath = substr($currentInvoicePath, strlen($prefix));
                 break;

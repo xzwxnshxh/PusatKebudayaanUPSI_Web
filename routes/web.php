@@ -254,7 +254,7 @@ $invoiceResponse = function ($filename) {
 
     abort_if($filename === '' || str_contains($filename, '..'), 404);
 
-    foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+    foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
         if (str_starts_with($filename, $prefix)) {
             $filename = substr($filename, strlen($prefix));
             break;
@@ -302,9 +302,21 @@ Route::get('/storage/invoices/{filename}', $invoiceResponse)
     ->where('filename', '.*')
     ->name('invoices.storage');
 
+Route::get('/storage/app/public/invoices/{filename}', $invoiceResponse)
+    ->where('filename', '.*')
+    ->name('invoices.storage-app-public');
+
 Route::get('/uploads/invoices/{filename}', $invoiceResponse)
     ->where('filename', '.*')
     ->name('invoices.uploads');
+
+Route::get('/public/uploads/invoices/{filename}', $invoiceResponse)
+    ->where('filename', '.*')
+    ->name('invoices.public-uploads');
+
+Route::get('/public/invoices/{filename}', $invoiceResponse)
+    ->where('filename', '.*')
+    ->name('invoices.public-folder');
 
 /*
 |--------------------------------------------------------------------------

@@ -1019,7 +1019,7 @@
                                         @php
                                             $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceFile, PHP_URL_PATH) ?: $invoiceFile), '/');
 
-                                            foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+                                            foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
                                                 if (str_starts_with($invoicePath, $prefix)) {
                                                     $invoicePath = substr($invoicePath, strlen($prefix));
                                                     break;

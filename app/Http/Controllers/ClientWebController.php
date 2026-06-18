@@ -272,7 +272,7 @@ class ClientWebController extends Controller
         $urlPath = parse_url($path, PHP_URL_PATH) ?: $path;
         $urlPath = ltrim($urlPath, '/');
 
-        foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+        foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
             if (str_starts_with($urlPath, $prefix)) {
                 return route('invoices.public', substr($urlPath, strlen($prefix)));
             }
@@ -2400,26 +2400,41 @@ if ($this->hasTable('profiles')) {
 
     public function helperInvoiceUrl($appointment, $rentalRecord = null, $invoice = null): string
     {
-        $invoice = $this->text(
-            $invoice
-                ?? $rentalRecord->invoice_url
-                ?? $rentalRecord->invoice_file
-                ?? $rentalRecord->invoice
-                ?? $rentalRecord->receipt_url
-                ?? $rentalRecord->receipt_file
-                ?? $rentalRecord->file_url
-                ?? $appointment->invoice_url
-                ?? $appointment->invoice_file
-                ?? $appointment->invoice
-                ?? $appointment->receipt_url
-                ?? $appointment->receipt_file
-                ?? $appointment->file_url
-                ?? $appointment->payment_receipt
-                ?? '',
-            ''
-        );
+        $invoice = $this->invoicePathFrom($invoice)
+            ?: $this->invoicePathFrom($rentalRecord)
+            ?: $this->invoicePathFrom($appointment);
 
         return $invoice !== '' ? $this->buildInvoiceUrl($invoice) : '';
+    }
+
+    private function invoicePathFrom($source): string
+    {
+        if (!$source) {
+            return '';
+        }
+
+        if (is_string($source)) {
+            return trim($source);
+        }
+
+        foreach ([
+            'invoice_url',
+            'invoice_file',
+            'invoice',
+            'receipt_url',
+            'receipt_file',
+            'file_url',
+            'payment_receipt',
+            'path',
+            'file_path',
+            'url',
+        ] as $column) {
+            if (isset($source->{$column}) && trim((string) $source->{$column}) !== '') {
+                return trim((string) $source->{$column});
+            }
+        }
+
+        return '';
     }
 
     public function helperImageUrl(?string $path): string
