@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SupabaseStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -249,10 +250,18 @@ class ClientAuthController extends Controller
             'updated_at' => now()->toISOString(),
         ];
 
-        $response = Http::timeout(20)->withHeaders(array_merge($this->headers($accessToken), [
-                'Prefer' => 'resolution=merge-duplicates,return=representation',
-            ]))
-            ->post($this->supabaseUrl() . '/rest/v1/profiles?on_conflict=id', [$profileData]);
+        try {
+            $response = Http::timeout(20)->withHeaders(array_merge($this->headers($accessToken), [
+                    'Prefer' => 'resolution=merge-duplicates,return=representation',
+                ]))
+                ->post($this->supabaseUrl() . '/rest/v1/profiles?on_conflict=id', [$profileData]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->withErrors(['profile' => 'Gagal menyimpan profil ke Supabase. Sila cuba semula.']);
+        }
 
         if ($response->failed()) {
             return back()
@@ -341,6 +350,12 @@ class ClientAuthController extends Controller
         $extension = $file->getClientOriginalExtension() ?: 'jpg';
         $path = $clientId . '/profile_' . time() . '_' . Str::random(8) . '.' . $extension;
         $mimeType = $file->getMimeType() ?: 'image/jpeg';
+
+        $uploadedUrl = app(SupabaseStorage::class)->uploadFile($file, 'profile-images', $clientId, $accessToken);
+
+        if ($uploadedUrl) {
+            return $uploadedUrl;
+        }
 
         $response = Http::timeout(20)->withHeaders([
                 'apikey' => $this->supabaseKey(),

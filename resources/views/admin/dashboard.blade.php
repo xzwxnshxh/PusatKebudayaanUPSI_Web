@@ -823,9 +823,14 @@
             $posterCount = $posterCollection->count();
 
             $posterSliderData = $posterCollection->map(function ($poster) {
+                $posterPath = $poster->image_path ?? '';
+                $posterUrl = str_starts_with($posterPath, 'http://') || str_starts_with($posterPath, 'https://')
+                    ? $posterPath
+                    : asset('storage/' . $posterPath);
+
                 return [
                     'id' => $poster->id,
-                    'url' => asset('storage/' . $poster->image_path),
+                    'url' => $posterUrl,
                     'deleteUrl' => url('/admin/posters/' . $poster->id),
                 ];
             })->values();

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Item;
+use App\Services\SupabaseStorage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -286,13 +287,10 @@ class AdminItemController extends Controller
     {
         $imageUrls = [];
         $files = $this->getIncomingFiles($request);
+        $supabaseStorage = app(SupabaseStorage::class);
 
         if (count($files) > 0) {
             $uploadPath = public_path('uploads/items');
-
-            if (!file_exists($uploadPath)) {
-                mkdir($uploadPath, 0777, true);
-            }
 
             foreach ($files as $file) {
                 if ($file && $file->isValid()) {
@@ -302,9 +300,32 @@ class AdminItemController extends Controller
                         continue;
                     }
 
+                    if ($supabaseStorage->isConfigured()) {
+                        $uploadedUrl = $supabaseStorage->uploadFile(
+                            $file,
+                            'item-images',
+                            'items',
+                            session('admin_supabase_access_token')
+                        );
+
+                        if ($uploadedUrl) {
+                            $imageUrls[] = $uploadedUrl;
+                            continue;
+                        }
+                    }
+
                     $fileName = time() . '_' . uniqid() . '.' . $extension;
 
-                    $file->move($uploadPath, $fileName);
+                    try {
+                        if (!file_exists($uploadPath)) {
+                            mkdir($uploadPath, 0777, true);
+                        }
+
+                        $file->move($uploadPath, $fileName);
+                    } catch (\Throwable $e) {
+                        report($e);
+                        continue;
+                    }
 
                     $imageUrls[] = $request->getSchemeAndHttpHost() . '/uploads/items/' . $fileName;
                 }
@@ -339,6 +360,8 @@ class AdminItemController extends Controller
         if (!$imageUrl) {
             return;
         }
+
+        app(SupabaseStorage::class)->deletePublicUrl($imageUrl, session('admin_supabase_access_token'));
 
         $path = parse_url($imageUrl, PHP_URL_PATH);
 

@@ -868,7 +868,7 @@
                     id="startSelectButton" 
                     onclick="openSelectMode()"
                 >
-                    Delete
+                    Archive
                 </button>
             </div>
 
@@ -885,7 +885,7 @@
                     </button>
 
                     <button type="button" class="confirm-delete-btn" id="deleteButton" onclick="submitDeleteForm()" disabled>
-                        Delete Selected
+                        Archive Selected
                     </button>
                 </div>
             </div>
@@ -1148,11 +1148,11 @@
         const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
 
         if (checkedBoxes.length === 0) {
-            alert('Sila pilih temu janji yang ingin dipadam.');
+            alert('Sila pilih temu janji yang ingin diarkibkan.');
             return;
         }
 
-        if (confirm('Adakah anda pasti mahu padam temu janji yang dipilih?')) {
+        if (confirm('Archive hanya sembunyikan temu janji Completed/Cancelled daripada Pengurusan Temu Janji. Data kekal di Rekod Sewaan, Rekod Temu Janji dan Supabase. Teruskan?')) {
             document.getElementById('deleteForm').submit();
         }
     }

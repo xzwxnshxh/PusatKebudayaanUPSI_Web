@@ -2115,21 +2115,33 @@ if ($this->hasTable('profiles')) {
             return back()->with('error', 'Akaun tidak dijumpai.');
         }
 
+        $clientType = $request->client_type === 'Staff' ? 'Staf' : $request->client_type;
+
         $data = $this->filterColumns('profiles', [
             'full_name' => $request->full_name,
             'phone' => $request->phone,
-            'client_type' => $request->client_type,
-            'user_status' => $request->client_type,
-            'matric_no' => $request->matric_no,
-            'staff_no' => $request->staff_no,
-            'ptj' => $request->ptj,
-            'programme' => $request->programme,
-            'jurusan' => $request->programme,
+            'client_type' => $clientType,
+            'user_type' => $clientType,
+            'user_status' => $clientType,
+            'matric_no' => $clientType === 'Pelajar' ? $request->matric_no : null,
+            'staff_no' => $clientType === 'Staf' ? $request->staff_no : null,
+            'ptj' => $clientType === 'Staf' ? $request->ptj : null,
+            'programme' => $clientType === 'Pelajar' ? $request->programme : null,
+            'program' => $clientType === 'Pelajar' ? $request->programme : null,
+            'jurusan' => $clientType === 'Pelajar' ? $request->programme : null,
             'semester' => $request->semester,
             'updated_at' => now(),
         ]);
 
-        DB::table('profiles')->where('id', $id)->update($data);
+        try {
+            DB::table('profiles')->where('id', $id)->update($data);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->with('error', 'Profil gagal dikemaskini. Sila semak jenis pelanggan dan maklumat yang diisi.');
+        }
 
         return back()->with('success', 'Profil berjaya dikemaskini.');
     }

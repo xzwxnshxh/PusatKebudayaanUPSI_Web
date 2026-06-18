@@ -555,6 +555,13 @@ class AdminAppointmentController extends Controller
             $query->where('status', $selectedStatus);
         }
 
+        if (Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+            $query->where(function ($subQuery) {
+                $subQuery->whereNull('hidden_from_appointment_management')
+                    ->orWhere('hidden_from_appointment_management', false);
+            });
+        }
+
         if (Schema::hasColumn('appointments', 'pickup_date')) {
             $query->orderBy('pickup_date', 'desc');
         } else {
@@ -580,14 +587,27 @@ class AdminAppointmentController extends Controller
             $appointment->has_rental_record = isset($rentalRecordLookup[$appointment->id]);
         }
 
+        $countQuery = function () {
+            $query = DB::table('appointments');
+
+            if (Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+                $query->where(function ($subQuery) {
+                    $subQuery->whereNull('hidden_from_appointment_management')
+                        ->orWhere('hidden_from_appointment_management', false);
+                });
+            }
+
+            return $query;
+        };
+
         $pendingCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Pending')->count()
+            ? $countQuery()->where('status', 'Pending')->count()
             : 0;
 
         $notReturnedCount = 0;
 
         if (Schema::hasColumn('appointments', 'status')) {
-            $totalConfirmedCount = DB::table('appointments')
+            $totalConfirmedCount = $countQuery()
                 ->where('appointments.status', 'Confirmed')
                 ->count();
 
@@ -597,7 +617,7 @@ class AdminAppointmentController extends Controller
                 $appointmentHasReturnDate = Schema::hasColumn('appointments', 'return_date');
 
                 if ($rentalRecordHasReturnDate || $appointmentHasReturnDate) {
-                    $notReturnedCount = DB::table('appointments')
+                    $notReturnedCount = $countQuery()
                         ->where('appointments.status', 'Confirmed')
                         ->whereExists(function ($q) use ($todayDate, $rentalRecordHasReturnDate, $appointmentHasReturnDate) {
                             $q->select(DB::raw(1))
@@ -622,11 +642,11 @@ class AdminAppointmentController extends Controller
         }
 
         $cancelledCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Cancelled')->count()
+            ? $countQuery()->where('status', 'Cancelled')->count()
             : 0;
 
         $completedCount = Schema::hasColumn('appointments', 'status')
-            ? DB::table('appointments')->where('status', 'Completed')->count()
+            ? $countQuery()->where('status', 'Completed')->count()
             : 0;
 
         $adminName = $this->adminName();
@@ -827,13 +847,19 @@ class AdminAppointmentController extends Controller
         $ids = $request->appointment_ids ?? [];
 
         if (empty($ids)) {
-            return back()->with('error', 'Sila pilih temu janji yang ingin dipadam.');
+            return back()->with('error', 'Sila pilih temu janji yang ingin diarkibkan.');
         }
 
         DB::beginTransaction();
 
         try {
-            $affectedItemIds = [];
+            if (!Schema::hasColumn('appointments', 'hidden_from_appointment_management')) {
+                DB::rollBack();
+                return back()->with('error', 'Column archive belum tersedia pada table appointments.');
+            }
+
+            $archivedCount = 0;
+            $skippedCount = 0;
 
             foreach ($ids as $id) {
                 $appointment = DB::table('appointments')->where('id', $id)->first();
@@ -842,44 +868,41 @@ class AdminAppointmentController extends Controller
                     continue;
                 }
 
-                $appointmentItemIds = [];
+                $status = strtolower(trim((string) ($appointment->status ?? '')));
 
-                if (Schema::hasTable('appointment_items')) {
-                    $appointmentItemIds = DB::table('appointment_items')
-                        ->where('appointment_id', $id)
-                        ->pluck('item_id')
-                        ->filter()
-                        ->toArray();
-
-                    $affectedItemIds = array_merge($affectedItemIds, $appointmentItemIds);
-
-                    DB::table('appointment_items')
-                        ->where('appointment_id', $id)
-                        ->delete();
+                if (!in_array($status, ['completed', 'cancelled'], true)) {
+                    $skippedCount++;
+                    continue;
                 }
 
-                if (Schema::hasTable('rental_records')) {
-                    DB::table('rental_records')
-                        ->where('appointment_id', $id)
-                        ->delete();
+                $update = [
+                    'hidden_from_appointment_management' => true,
+                ];
+
+                if (Schema::hasColumn('appointments', 'updated_at')) {
+                    $update['updated_at'] = now();
                 }
 
                 DB::table('appointments')
                     ->where('id', $id)
-                    ->delete();
-            }
+                    ->update($update);
 
-            foreach (array_unique($affectedItemIds) as $itemId) {
-                $this->recalculateItemStock($itemId);
+                $archivedCount++;
             }
 
             DB::commit();
 
-            return back()->with('success', 'Temu janji yang dipilih berjaya dipadam. Stok barang telah dikira semula.');
+            $message = $archivedCount . ' temu janji Completed/Cancelled berjaya diarkibkan daripada Pengurusan Temu Janji.';
+
+            if ($skippedCount > 0) {
+                $message .= ' ' . $skippedCount . ' rekod tidak diarkibkan kerana bukan Completed atau Cancelled.';
+            }
+
+            return back()->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()->with('error', 'Ralat berlaku semasa memadam temu janji.');
+            return back()->with('error', 'Ralat berlaku semasa mengarkibkan temu janji.');
         }
     }
 

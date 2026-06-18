@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AppPoster;
 use App\Models\AppAnnouncement;
+use App\Services\SupabaseStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -21,7 +22,13 @@ class AdminAppContentController extends Controller
 
         $file = $request->file('poster_image');
 
-        $path = $file->store('app-posters', 'public');
+        $path = app(SupabaseStorage::class)->uploadFile(
+            $file,
+            'app-posters',
+            'posters',
+            session('admin_supabase_access_token')
+        )
+            ?? $file->store('app-posters', 'public');
 
         AppPoster::create([
             'image_path' => $path,
@@ -33,6 +40,8 @@ class AdminAppContentController extends Controller
 
     public function deletePoster(AppPoster $poster)
     {
+        app(SupabaseStorage::class)->deletePublicUrl($poster->image_path, session('admin_supabase_access_token'));
+
         if ($poster->image_path && Storage::disk('public')->exists($poster->image_path)) {
             Storage::disk('public')->delete($poster->image_path);
         }
