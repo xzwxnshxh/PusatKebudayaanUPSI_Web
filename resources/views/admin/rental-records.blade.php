@@ -1007,9 +1007,17 @@
                                 <td>
                                     <a href="/admin/appointments/{{ $record->appointment_id }}" class="view-btn">View</a>
 
-                                    @if(!empty($record->invoice_file))
+                                    @php
+                                        $invoiceFile = $record->invoice_file
+                                            ?? $record->invoice_url
+                                            ?? $record->file_url
+                                            ?? $record->receipt_url
+                                            ?? '';
+                                    @endphp
+
+                                    @if(!empty($invoiceFile))
                                         @php
-                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($record->invoice_file, PHP_URL_PATH) ?: $record->invoice_file), '/');
+                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceFile, PHP_URL_PATH) ?: $invoiceFile), '/');
 
                                             foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
                                                 if (str_starts_with($invoicePath, $prefix)) {

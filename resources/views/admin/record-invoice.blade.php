@@ -259,7 +259,11 @@
 
     $isStudent = strtolower($record->client_type ?? '') === 'pelajar';
 
-    $invoiceUrl = $record->invoice_file ?? '';
+    $invoiceUrl = $record->invoice_file
+        ?? $record->invoice_url
+        ?? $record->file_url
+        ?? $record->receipt_url
+        ?? '';
 
     if ($invoiceUrl) {
         $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceUrl, PHP_URL_PATH) ?: $invoiceUrl), '/');

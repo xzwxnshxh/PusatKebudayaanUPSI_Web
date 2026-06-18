@@ -250,7 +250,7 @@ Route::get('/', function () {
 })->name('welcome');
 
 $invoiceResponse = function ($filename) {
-    $filename = ltrim(str_replace('\\', '/', (string) $filename), '/');
+    $filename = rawurldecode(ltrim(str_replace('\\', '/', (string) $filename), '/'));
 
     abort_if($filename === '' || str_contains($filename, '..'), 404);
 
@@ -275,7 +275,23 @@ $invoiceResponse = function ($filename) {
         return response()->file($legacyPath);
     }
 
-    abort(404);
+    $storageBasenamePath = 'invoices/' . basename($filename);
+
+    if ($storageBasenamePath !== $storagePath && Storage::disk('public')->exists($storageBasenamePath)) {
+        return Storage::disk('public')->response($storageBasenamePath);
+    }
+
+    $legacyBasenamePath = public_path('uploads/invoices/' . basename($filename));
+
+    if ($legacyBasenamePath !== $legacyPath && is_file($legacyBasenamePath)) {
+        return response()->file($legacyBasenamePath);
+    }
+
+    return response(
+        '<!doctype html><html><head><meta charset="utf-8"><title>Invois Tidak Dijumpai</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0f172a;"><h1 style="font-size:22px;margin:0 0 12px;">Fail invois tidak dijumpai</h1><p style="margin:0;color:#475569;">Rekod invois masih wujud dalam sistem, tetapi fail asal tidak ditemui dalam storage. Sila semak fail backup atau muat naik semula invois untuk rekod ini.</p></body></html>',
+        200,
+        ['Content-Type' => 'text/html; charset=UTF-8']
+    );
 };
 
 Route::get('/invoices/{filename}', $invoiceResponse)

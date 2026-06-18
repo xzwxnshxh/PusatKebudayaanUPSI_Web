@@ -1048,9 +1048,17 @@ if (!empty($appointment->completion_notes)) {
                             <div class="record-info-box">
                                 <label>File Invois / Bukti</label>
                                 <div>
-                                    @if(!empty($rentalRecord->invoice_file))
+                                    @php
+                                        $invoiceFile = $rentalRecord->invoice_file
+                                            ?? $rentalRecord->invoice_url
+                                            ?? $rentalRecord->file_url
+                                            ?? $rentalRecord->receipt_url
+                                            ?? '';
+                                    @endphp
+
+                                    @if(!empty($invoiceFile))
                                         @php
-                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($rentalRecord->invoice_file, PHP_URL_PATH) ?: $rentalRecord->invoice_file), '/');
+                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceFile, PHP_URL_PATH) ?: $invoiceFile), '/');
 
                                             foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
                                                 if (str_starts_with($invoicePath, $prefix)) {
@@ -1107,9 +1115,17 @@ if (!empty($appointment->completion_notes)) {
                             <div class="record-info-box">
                                 <label>File Invois / Bukti</label>
                                 <div>
-                                    @if(!empty($rentalRecord->invoice_file))
+                                    @php
+                                        $invoiceFile = $rentalRecord->invoice_file
+                                            ?? $rentalRecord->invoice_url
+                                            ?? $rentalRecord->file_url
+                                            ?? $rentalRecord->receipt_url
+                                            ?? '';
+                                    @endphp
+
+                                    @if(!empty($invoiceFile))
                                         @php
-                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($rentalRecord->invoice_file, PHP_URL_PATH) ?: $rentalRecord->invoice_file), '/');
+                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceFile, PHP_URL_PATH) ?: $invoiceFile), '/');
 
                                             foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
                                                 if (str_starts_with($invoicePath, $prefix)) {

@@ -116,20 +116,9 @@ class AdminAppointmentController extends Controller
 
     private function deleteInvoiceFile($invoicePath)
     {
-        if (!$invoicePath) {
-            return;
-        }
-
-        $path = parse_url($invoicePath, PHP_URL_PATH) ?: $invoicePath;
-        $path = ltrim($path, '/');
-
-        if (str_starts_with($path, 'storage/')) {
-            $path = substr($path, strlen('storage/'));
-        }
-
-        if (str_starts_with($path, 'invoices/')) {
-            Storage::disk('public')->delete($path);
-        }
+        // Invois ialah bukti rekod. "Delete" hanya hide pautan dari paparan;
+        // fail fizikal dikekalkan supaya rekod lama tidak menjadi 404.
+        return;
     }
 
     private function storeInvoiceFile(Request $request, $oldInvoiceFile = null)
