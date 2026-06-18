@@ -266,16 +266,18 @@
         ?? '';
 
     if ($invoiceUrl) {
-        $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceUrl, PHP_URL_PATH) ?: $invoiceUrl), '/');
+        if (!str_starts_with((string) $invoiceUrl, 'http://') && !str_starts_with((string) $invoiceUrl, 'https://')) {
+            $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceUrl, PHP_URL_PATH) ?: $invoiceUrl), '/');
 
-        foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
-            if (str_starts_with($invoicePath, $prefix)) {
-                $invoicePath = substr($invoicePath, strlen($prefix));
-                break;
+            foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+                if (str_starts_with($invoicePath, $prefix)) {
+                    $invoicePath = substr($invoicePath, strlen($prefix));
+                    break;
+                }
             }
-        }
 
-        $invoiceUrl = route('invoices.public', basename($invoicePath));
+            $invoiceUrl = route('invoices.public', basename($invoicePath));
+        }
     }
 
     $path = parse_url($invoiceUrl, PHP_URL_PATH);

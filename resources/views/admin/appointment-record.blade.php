@@ -395,16 +395,20 @@
     $currentInvoiceUrl = '';
 
     if (!empty($currentInvoiceFile)) {
-        $currentInvoicePath = ltrim(str_replace('\\', '/', parse_url($currentInvoiceFile, PHP_URL_PATH) ?: $currentInvoiceFile), '/');
+        if (str_starts_with((string) $currentInvoiceFile, 'http://') || str_starts_with((string) $currentInvoiceFile, 'https://')) {
+            $currentInvoiceUrl = $currentInvoiceFile;
+        } else {
+            $currentInvoicePath = ltrim(str_replace('\\', '/', parse_url($currentInvoiceFile, PHP_URL_PATH) ?: $currentInvoiceFile), '/');
 
-        foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
-            if (str_starts_with($currentInvoicePath, $prefix)) {
-                $currentInvoicePath = substr($currentInvoicePath, strlen($prefix));
-                break;
+            foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+                if (str_starts_with($currentInvoicePath, $prefix)) {
+                    $currentInvoicePath = substr($currentInvoicePath, strlen($prefix));
+                    break;
+                }
             }
-        }
 
-        $currentInvoiceUrl = route('invoices.public', basename($currentInvoicePath));
+            $currentInvoiceUrl = route('invoices.public', basename($currentInvoicePath));
+        }
     }
 @endphp
 

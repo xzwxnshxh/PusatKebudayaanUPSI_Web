@@ -272,6 +272,10 @@ class ClientWebController extends Controller
         $urlPath = parse_url($path, PHP_URL_PATH) ?: $path;
         $urlPath = ltrim($urlPath, '/');
 
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
         foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
             if (str_starts_with($urlPath, $prefix)) {
                 return route('invoices.public', substr($urlPath, strlen($prefix)));
@@ -280,10 +284,6 @@ class ClientWebController extends Controller
 
         if (!str_contains($urlPath, '/')) {
             return route('invoices.public', $urlPath);
-        }
-
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return $path;
         }
 
         return $this->buildImageUrl($path);

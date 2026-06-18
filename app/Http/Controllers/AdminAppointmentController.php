@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SupabaseStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -133,6 +134,21 @@ class AdminAppointmentController extends Controller
             $this->deleteInvoiceFile($invoiceFile);
 
             $file = $request->file('invoice_file');
+            $supabaseStorage = app(SupabaseStorage::class);
+
+            if ($supabaseStorage->isConfigured()) {
+                $uploadedUrl = $supabaseStorage->uploadFile(
+                    $file,
+                    'invoices',
+                    'records',
+                    session('admin_supabase_access_token')
+                );
+
+                if ($uploadedUrl) {
+                    return $uploadedUrl;
+                }
+            }
+
             $storedPath = $file->store('invoices', 'public');
             $invoiceFile = '/invoices/' . basename($storedPath);
         }

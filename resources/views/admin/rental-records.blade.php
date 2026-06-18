@@ -1017,16 +1017,20 @@
 
                                     @if(!empty($invoiceFile))
                                         @php
-                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceFile, PHP_URL_PATH) ?: $invoiceFile), '/');
+                                            $invoiceUrl = $invoiceFile;
 
-                                            foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
-                                                if (str_starts_with($invoicePath, $prefix)) {
-                                                    $invoicePath = substr($invoicePath, strlen($prefix));
-                                                    break;
+                                            if (!str_starts_with((string) $invoiceFile, 'http://') && !str_starts_with((string) $invoiceFile, 'https://')) {
+                                                $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceFile, PHP_URL_PATH) ?: $invoiceFile), '/');
+
+                                                foreach (['storage/app/public/invoices/', 'storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+                                                    if (str_starts_with($invoicePath, $prefix)) {
+                                                        $invoicePath = substr($invoicePath, strlen($prefix));
+                                                        break;
+                                                    }
                                                 }
-                                            }
 
-                                            $invoiceUrl = route('invoices.public', basename($invoicePath));
+                                                $invoiceUrl = route('invoices.public', basename($invoicePath));
+                                            }
                                         @endphp
                                         <a 
                                             href="{{ $invoiceUrl }}" 
