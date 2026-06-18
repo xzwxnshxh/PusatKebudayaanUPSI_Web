@@ -729,20 +729,7 @@
                                         $statusClass = 'maintenance';
                                     }
 
-                                    $listImages = $item->image_urls ?? [];
-
-                                    if (is_string($listImages)) {
-                                        $decodedImages = json_decode($listImages, true);
-                                        $listImages = is_array($decodedImages) ? $decodedImages : [];
-                                    }
-
-                                    if (!is_array($listImages)) {
-                                        $listImages = [];
-                                    }
-
-                                    if (count($listImages) == 0 && $item->image_url) {
-                                        $listImages[] = $item->image_url;
-                                    }
+                                    $listImages = $item->display_images ?? [];
                                 @endphp
 
                                 <tr>

@@ -279,20 +279,7 @@
         $statusClass = 'maintenance';
     }
 
-    $images = $item->image_urls ?? [];
-
-    if (is_string($images)) {
-        $decodedImages = json_decode($images, true);
-        $images = is_array($decodedImages) ? $decodedImages : [];
-    }
-
-    if (!is_array($images)) {
-        $images = [];
-    }
-
-    if (count($images) == 0 && $item->image_url) {
-        $images[] = $item->image_url;
-    }
+    $images = $item->display_images ?? [];
 
     $tarikhDaftar = '-';
 

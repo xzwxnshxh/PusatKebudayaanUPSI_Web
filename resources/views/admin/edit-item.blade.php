@@ -280,19 +280,29 @@
 <body>
 
 @php
-    $editImages = $item->image_urls ?? [];
+    $editImageValues = $item->image_urls ?? [];
 
-    if (is_string($editImages)) {
-        $decodedImages = json_decode($editImages, true);
-        $editImages = is_array($decodedImages) ? $decodedImages : [];
+    if (is_string($editImageValues)) {
+        $decodedImages = json_decode($editImageValues, true);
+        $editImageValues = is_array($decodedImages) ? $decodedImages : [];
     }
 
-    if (!is_array($editImages)) {
-        $editImages = [];
+    if (!is_array($editImageValues)) {
+        $editImageValues = [];
     }
 
-    if (count($editImages) == 0 && $item->image_url) {
-        $editImages[] = $item->image_url;
+    if (count($editImageValues) == 0 && $item->image_url) {
+        $editImageValues[] = $item->image_url;
+    }
+
+    $editImages = [];
+    $displayImages = $item->display_images ?? [];
+
+    foreach ($editImageValues as $index => $imageValue) {
+        $editImages[] = [
+            'value' => $imageValue,
+            'src' => $displayImages[$index] ?? $imageValue,
+        ];
     }
 @endphp
 
@@ -387,12 +397,12 @@
                     @if(count($editImages) > 0)
                         @foreach($editImages as $image)
                             <div class="old-image-box">
-                                <img src="{{ $image }}" alt="Gambar Barang">
+                                <img src="{{ $image['src'] }}" alt="Gambar Barang">
 
                                 <button 
                                     type="button" 
                                     class="delete-old-btn"
-                                    onclick='markOldImageForDelete(this, @json($image))'
+                                    onclick='markOldImageForDelete(this, @json($image['value']))'
                                 >
                                     Delete
                                 </button>

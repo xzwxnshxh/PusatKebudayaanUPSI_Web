@@ -6,6 +6,9 @@ $app = require __DIR__ . '/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 $statements = [
+    "create policy \"Anyone can view item images\" on storage.objects for select to public using (bucket_id = 'item-images')",
+    "create policy \"Authenticated users can upload item images\" on storage.objects for insert to authenticated with check (bucket_id = 'item-images')",
+    "create policy \"Authenticated users can update item images\" on storage.objects for update to authenticated using (bucket_id = 'item-images') with check (bucket_id = 'item-images')",
     "create policy \"Anyone can view app posters\" on storage.objects for select to public using (bucket_id = 'app-posters')",
     "create policy \"Authenticated users can upload app posters\" on storage.objects for insert to authenticated with check (bucket_id = 'app-posters')",
     "create policy \"Authenticated users can update app posters\" on storage.objects for update to authenticated using (bucket_id = 'app-posters') with check (bucket_id = 'app-posters')",
