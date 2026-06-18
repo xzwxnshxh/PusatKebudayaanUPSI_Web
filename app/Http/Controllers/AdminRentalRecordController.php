@@ -91,6 +91,25 @@ class AdminRentalRecordController extends Controller
             $query->where('a.status', 'Completed');
         }
 
+        return $this->applyRentalRecordVisibility($query);
+    }
+
+    private function applyRentalRecordVisibility($query)
+    {
+        if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
+            $query->where(function ($subQuery) {
+                $subQuery->whereNull('a.hidden_from_rental_record')
+                    ->orWhere('a.hidden_from_rental_record', false);
+            });
+        }
+
+        if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+            $query->where(function ($subQuery) {
+                $subQuery->whereNull('rr.hidden_from_rental_record')
+                    ->orWhere('rr.hidden_from_rental_record', false);
+            });
+        }
+
         return $query;
     }
 
@@ -415,6 +434,8 @@ class AdminRentalRecordController extends Controller
                 ]);
             }
 
+            $itemsQuery = $this->applyRentalRecordVisibility($itemsQuery);
+
             $totalItemsRented = $itemsQuery->sum('ai.quantity');
         }
 
@@ -449,6 +470,8 @@ class AdminRentalRecordController extends Controller
                         $endDate->format('Y-m-d'),
                     ]);
                 }
+
+                $categoryQuery = $this->applyRentalRecordVisibility($categoryQuery);
 
                 $categoryTotal = $categoryQuery
                     ->where('c.name', $fixedCategory)
@@ -495,6 +518,8 @@ class AdminRentalRecordController extends Controller
                     $endDate->format('Y-m-d'),
                 ]);
             }
+
+            $topItemQuery = $this->applyRentalRecordVisibility($topItemQuery);
 
             if ($selectedCategory !== 'all') {
                 $topItemQuery->where('c.name', $selectedCategory);
@@ -590,6 +615,8 @@ if ($this->hasColumn('appointments', 'ptj')) {
             if ($this->hasColumn('appointments', 'status')) {
                 $tableQuery->where('a.status', 'Completed');
             }
+
+            $tableQuery = $this->applyRentalRecordVisibility($tableQuery);
 
             if ($this->hasColumn('appointments', 'pickup_date')) {
                 $tableQuery->whereBetween('a.pickup_date', [
@@ -717,7 +744,7 @@ $categoryNames = strtolower($record->category_names ?? '');
         ));
     }
 
-    private function hardDeleteAppointments(array $ids)
+    private function archiveRentalRecords(array $ids)
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
 
@@ -726,45 +753,41 @@ $categoryNames = strtolower($record->category_names ?? '');
         }
 
         return DB::transaction(function () use ($ids) {
-            $affectedItemIds = [];
+            $appointmentUpdate = [];
 
-            if ($this->hasTable('appointment_items')) {
-                $affectedItemIds = DB::table('appointment_items')
-                    ->whereIn('appointment_id', $ids)
-                    ->pluck('item_id')
-                    ->filter()
-                    ->unique()
-                    ->values()
-                    ->toArray();
+            if ($this->hasColumn('appointments', 'hidden_from_rental_record')) {
+                $appointmentUpdate['hidden_from_rental_record'] = true;
             }
 
-            if ($this->hasTable('rental_records')) {
+            if ($this->hasColumn('appointments', 'updated_at')) {
+                $appointmentUpdate['updated_at'] = now();
+            }
+
+            $updated = 0;
+
+            if (!empty($appointmentUpdate)) {
+                $updated = DB::table('appointments')
+                    ->whereIn('id', $ids)
+                    ->update($appointmentUpdate);
+            }
+
+            $rentalUpdate = [];
+
+            if ($this->hasColumn('rental_records', 'hidden_from_rental_record')) {
+                $rentalUpdate['hidden_from_rental_record'] = true;
+            }
+
+            if ($this->hasColumn('rental_records', 'updated_at')) {
+                $rentalUpdate['updated_at'] = now();
+            }
+
+            if (!empty($rentalUpdate) && $this->hasTable('rental_records')) {
                 DB::table('rental_records')
                     ->whereIn('appointment_id', $ids)
-                    ->delete();
+                    ->update($rentalUpdate);
             }
 
-            if ($this->hasTable('invoices') && $this->hasColumn('invoices', 'appointment_id')) {
-                DB::table('invoices')
-                    ->whereIn('appointment_id', $ids)
-                    ->delete();
-            }
-
-            if ($this->hasTable('appointment_items')) {
-                DB::table('appointment_items')
-                    ->whereIn('appointment_id', $ids)
-                    ->delete();
-            }
-
-            $deleted = DB::table('appointments')
-                ->whereIn('id', $ids)
-                ->delete();
-
-            foreach ($affectedItemIds as $itemId) {
-                $this->recalculateItemStock($itemId);
-            }
-
-            return $deleted;
+            return $updated;
         });
     }
 
@@ -851,9 +874,9 @@ $categoryNames = strtolower($record->category_names ?? '');
             return back()->with('error', 'Sila pilih rekod sewaan yang ingin dipadam.');
         }
 
-        $deleted = $this->hardDeleteAppointments($ids);
+        $deleted = $this->archiveRentalRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod sewaan berjaya dipadam terus daripada database. Trend dan jumlah rekod telah dikemaskini.');
+        return back()->with('success', $deleted . ' rekod sewaan berjaya dihide daripada paparan Rekod Sewaan. Data masih kekal dalam database.');
     }
 
     public function deleteByYear(Request $request)
@@ -876,6 +899,8 @@ $categoryNames = strtolower($record->category_names ?? '');
             $idsQuery->where('a.status', 'Completed');
         }
 
+        $idsQuery = $this->applyRentalRecordVisibility($idsQuery);
+
         $ids = $idsQuery
             ->pluck('a.id')
             ->filter()
@@ -887,8 +912,8 @@ $categoryNames = strtolower($record->category_names ?? '');
             return back()->with('error', 'Tiada rekod sewaan dijumpai untuk tahun ' . $year . '.');
         }
 
-        $deleted = $this->hardDeleteAppointments($ids);
+        $deleted = $this->archiveRentalRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod sewaan tahun ' . $year . ' berjaya dipadam terus daripada database. Trend telah dikemaskini.');
+        return back()->with('success', $deleted . ' rekod sewaan tahun ' . $year . ' berjaya dihide daripada paparan Rekod Sewaan. Data masih kekal dalam database.');
     }
 }

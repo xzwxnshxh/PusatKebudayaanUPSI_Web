@@ -282,6 +282,13 @@ class AdminAppointmentRecordController extends Controller
             $query->whereIn('a.status', ['Cancelled', 'Completed']);
         }
 
+        if ($this->hasColumn('appointments', 'hidden_from_appointment_record')) {
+            $query->where(function ($subQuery) {
+                $subQuery->whereNull('a.hidden_from_appointment_record')
+                    ->orWhere('a.hidden_from_appointment_record', false);
+            });
+        }
+
         $records = $query->get();
 
         return $records->map(function ($record) {
@@ -609,7 +616,7 @@ class AdminAppointmentRecordController extends Controller
         ));
     }
 
-    private function hardDeleteAppointments(array $ids)
+    private function archiveAppointmentRecords(array $ids)
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
 
@@ -618,45 +625,23 @@ class AdminAppointmentRecordController extends Controller
         }
 
         return DB::transaction(function () use ($ids) {
-            $affectedItemIds = [];
+            $update = [];
 
-            if ($this->hasTable('appointment_items')) {
-                $affectedItemIds = DB::table('appointment_items')
-                    ->whereIn('appointment_id', $ids)
-                    ->pluck('item_id')
-                    ->filter()
-                    ->unique()
-                    ->values()
-                    ->toArray();
+            if ($this->hasColumn('appointments', 'hidden_from_appointment_record')) {
+                $update['hidden_from_appointment_record'] = true;
             }
 
-            if ($this->hasTable('rental_records')) {
-                DB::table('rental_records')
-                    ->whereIn('appointment_id', $ids)
-                    ->delete();
+            if ($this->hasColumn('appointments', 'updated_at')) {
+                $update['updated_at'] = now();
             }
 
-            if ($this->hasTable('invoices') && $this->hasColumn('invoices', 'appointment_id')) {
-                DB::table('invoices')
-                    ->whereIn('appointment_id', $ids)
-                    ->delete();
+            if (empty($update)) {
+                return 0;
             }
 
-            if ($this->hasTable('appointment_items')) {
-                DB::table('appointment_items')
-                    ->whereIn('appointment_id', $ids)
-                    ->delete();
-            }
-
-            $deleted = DB::table('appointments')
+            return DB::table('appointments')
                 ->whereIn('id', $ids)
-                ->delete();
-
-            foreach ($affectedItemIds as $itemId) {
-                $this->recalculateItemStock($itemId);
-            }
-
-            return $deleted;
+                ->update($update);
         });
     }
 
@@ -743,9 +728,9 @@ class AdminAppointmentRecordController extends Controller
             return back()->with('error', 'Sila pilih rekod temu janji yang ingin dipadam.');
         }
 
-        $deleted = $this->hardDeleteAppointments($ids);
+        $deleted = $this->archiveAppointmentRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod temu janji berjaya dipadam terus daripada database. Trend dan jumlah rekod telah dikemaskini.');
+        return back()->with('success', $deleted . ' rekod temu janji berjaya dihide daripada paparan Rekod Temu Janji. Data masih kekal dalam database.');
     }
 
     public function deleteByYear(Request $request)
@@ -776,8 +761,8 @@ class AdminAppointmentRecordController extends Controller
             return back()->with('error', 'Tiada rekod temu janji dijumpai untuk tahun ' . $year . '.');
         }
 
-        $deleted = $this->hardDeleteAppointments($ids);
+        $deleted = $this->archiveAppointmentRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod temu janji tahun ' . $year . ' berjaya dipadam terus daripada database. Trend telah dikemaskini.');
+        return back()->with('success', $deleted . ' rekod temu janji tahun ' . $year . ' berjaya dihide daripada paparan Rekod Temu Janji. Data masih kekal dalam database.');
     }
 }

@@ -851,7 +851,7 @@
             </div>
 
             <div style="background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 14px; border-radius:14px; font-size:13px; font-weight:800; margin-bottom:15px;">
-                Nota: Padam di sini akan memadam rekod terus daripada database. Data yang dipadam akan hilang daripada senarai, kad ringkasan dan trend.
+                Nota: Padam di sini hanya hide/archive rekod daripada paparan Rekod Temu Janji. Data asal masih kekal dalam database.
             </div>
 
             <div class="table-wrapper">
@@ -968,23 +968,23 @@
         updateAppointmentSelectedIds();
         const value = document.getElementById('appointmentSelectedIds').value;
         if (!value) {
-            alert('Sila pilih sekurang-kurangnya satu rekod temu janji untuk dipadam.');
+            alert('Sila pilih sekurang-kurangnya satu rekod temu janji untuk dihide/archive.');
             return false;
         }
 
-        if (!confirm('Pengesahan pertama: Padam rekod temu janji terpilih terus daripada database?')) {
+        if (!confirm('Pengesahan pertama: Hide/archive rekod temu janji terpilih daripada paparan Rekod Temu Janji?')) {
             return false;
         }
 
-        return confirm('Pengesahan kedua: Rekod ini dipadam kekal dan trend akan dikemaskini. Teruskan?');
+        return confirm('Pengesahan kedua: Data asal masih kekal dalam database. Teruskan?');
     }
 
     function confirmAppointmentYearDelete() {
-        if (!confirm('Pengesahan pertama: Padam semua rekod temu janji untuk tahun yang dipilih terus daripada database?')) {
+        if (!confirm('Pengesahan pertama: Hide/archive semua rekod temu janji untuk tahun yang dipilih daripada paparan Rekod Temu Janji?')) {
             return false;
         }
 
-        return confirm('Pengesahan kedua: Rekod Temu Janji tahun tersebut akan dipadam kekal dan trend akan dikemaskini. Teruskan?');
+        return confirm('Pengesahan kedua: Data asal masih kekal dalam database. Teruskan?');
     }
 
     const statusChartData = @json($statusChart);

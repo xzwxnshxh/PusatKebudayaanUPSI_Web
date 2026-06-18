@@ -923,7 +923,7 @@
             </div>
 
             <div style="background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 14px; border-radius:14px; font-size:13px; font-weight:800; margin-bottom:15px;">
-                Nota: Padam di sini akan memadam rekod terus daripada database. Data yang dipadam akan hilang daripada senarai, kad ringkasan dan trend.
+                Nota: Padam di sini hanya hide/archive rekod daripada paparan Rekod Sewaan. Data asal masih kekal dalam database.
             </div>
 
             <div class="table-wrapper">
@@ -1061,23 +1061,23 @@
         updateRentalSelectedIds();
         const value = document.getElementById('rentalSelectedIds').value;
         if (!value) {
-            alert('Sila pilih sekurang-kurangnya satu rekod sewaan untuk dipadam.');
+            alert('Sila pilih sekurang-kurangnya satu rekod sewaan untuk dihide/archive.');
             return false;
         }
 
-        if (!confirm('Pengesahan pertama: Padam rekod sewaan terpilih terus daripada database?')) {
+        if (!confirm('Pengesahan pertama: Hide/archive rekod sewaan terpilih daripada paparan Rekod Sewaan?')) {
             return false;
         }
 
-        return confirm('Pengesahan kedua: Rekod ini dipadam kekal dan trend akan dikemaskini. Teruskan?');
+        return confirm('Pengesahan kedua: Data asal masih kekal dalam database. Teruskan?');
     }
 
     function confirmRentalYearDelete() {
-        if (!confirm('Pengesahan pertama: Padam semua rekod sewaan untuk tahun yang dipilih terus daripada database?')) {
+        if (!confirm('Pengesahan pertama: Hide/archive semua rekod sewaan untuk tahun yang dipilih daripada paparan Rekod Sewaan?')) {
             return false;
         }
 
-        return confirm('Pengesahan kedua: Rekod Sewaan tahun tersebut akan dipadam kekal dan trend akan dikemaskini. Teruskan?');
+        return confirm('Pengesahan kedua: Data asal masih kekal dalam database. Teruskan?');
     }
 
     const completedChartData = @json($completedChart);

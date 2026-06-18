@@ -1859,7 +1859,7 @@ if ($this->hasTable('profiles')) {
     private function softDeleteClientAppointments(Request $request, array $ids, bool $recordsOnly = false)
     {
         if (empty($ids)) {
-            return $this->clientDeleteResponse($request, false, 'Sila pilih rekod untuk dipadam.');
+            return $this->clientDeleteResponse($request, false, 'Sila pilih rekod untuk dihide/archive.');
         }
 
         if (!$this->hasTable('appointments')) {
@@ -1875,7 +1875,7 @@ if ($this->hasTable('profiles')) {
             ->get();
 
         if ($appointments->isEmpty()) {
-            return $this->clientDeleteResponse($request, false, 'Rekod tidak dijumpai atau telah dipadam.');
+            return $this->clientDeleteResponse($request, false, 'Rekod tidak dijumpai atau telah dihide/archive.');
         }
 
         /*
@@ -1894,7 +1894,7 @@ if ($this->hasTable('profiles')) {
             ->all();
 
         if (empty($deletableIds)) {
-            return $this->clientDeleteResponse($request, true, 'Tiada rekod Completed atau Cancelled untuk dipadam.', [
+            return $this->clientDeleteResponse($request, true, 'Tiada rekod Completed atau Cancelled untuk dihide/archive.', [
                 'deleted_count' => 0,
                 'skipped_count' => count($ids),
             ]);
@@ -1925,10 +1925,10 @@ if ($this->hasTable('profiles')) {
         $deletedCount = count($deletableIds);
         $skippedCount = count($ids) - $deletedCount;
 
-        $message = $deletedCount . ' rekod berjaya dipadam daripada paparan pelanggan.';
+        $message = $deletedCount . ' rekod berjaya dihide/archive daripada paparan pelanggan. Data masih kekal dalam database.';
 
         if ($skippedCount > 0) {
-            $message .= ' ' . $skippedCount . ' rekod tidak dipadam kerana bukan Completed atau Cancelled.';
+            $message .= ' ' . $skippedCount . ' rekod tidak dihide/archive kerana bukan Completed atau Cancelled.';
         }
 
         return $this->clientDeleteResponse($request, true, $message, [
