@@ -588,14 +588,66 @@
 
     $purpose = $appointment->purpose ?? $appointment->notes ?? '-';
 
-    $clientTypeLower = strtolower($appointment->client_type ?? '');
-    $isStudent = $clientTypeLower === 'pelajar';
-    $isStaff = $clientTypeLower === 'staff';
+    /*
+        Fix No. Pekerja dan PTJ sahaja:
+        - Data jadual sudah muncul, jadi data memang ada dalam appointments.
+        - Detail sebelum ini tidak muncul kerana "Staf" tidak dikesan oleh syarat lama yang hanya baca "staff".
+        - Empty string juga tidak akan block fallback kepada alias lain.
+    */
+    $firstFilledDetail = function (...$values) {
+        foreach ($values as $value) {
+            $value = trim((string) ($value ?? ''));
 
-    $matricNo = $appointment->matric_no ?? $appointment->no_matrik ?? '-';
-    $programme = $appointment->programme ?? $appointment->jurusan ?? '-';
-    $staffNo = $appointment->staff_no ?? $appointment->employee_no ?? '-';
-    $ptj = $appointment->ptj ?? $appointment->pusat_tanggungjawab ?? '-';
+            if ($value !== '' && strtolower($value) !== 'null' && $value !== '-') {
+                return $value;
+            }
+        }
+
+        return '-';
+    };
+
+    $clientTypeLower = strtolower(trim((string) ($appointment->client_type ?? $appointment->user_status ?? $appointment->user_type ?? '')));
+    $isStudent = in_array($clientTypeLower, ['pelajar', 'student'], true);
+    $isStaff = in_array($clientTypeLower, ['staf', 'staff'], true);
+
+    $matricNo = $firstFilledDetail(
+        $appointment->matric_no ?? null,
+        $appointment->matrik_no ?? null,
+        $appointment->no_matrik ?? null
+    );
+
+    $programme = $firstFilledDetail(
+        $appointment->programme ?? null,
+        $appointment->program ?? null,
+        $appointment->course ?? null,
+        $appointment->jurusan ?? null
+    );
+
+    $staffNo = $firstFilledDetail(
+        $appointment->staff_no ?? null,
+        $appointment->no_pekerja ?? null,
+        $appointment->nombor_pekerja ?? null,
+        $appointment->staff_id ?? null,
+        $appointment->staff_number ?? null,
+        $appointment->employee_no ?? null,
+        $appointment->employee_id ?? null,
+        $appointment->employee_number ?? null,
+        $appointment->no_staf ?? null,
+        $appointment->nombor_staf ?? null
+    );
+
+    $ptj = $firstFilledDetail(
+        $appointment->ptj ?? null,
+        $appointment->ptj_name ?? null,
+        $appointment->department ?? null,
+        $appointment->department_name ?? null,
+        $appointment->pusat_tanggungjawab ?? null,
+        $appointment->pusat_tanggung_jawab ?? null,
+        $appointment->pus_tanggung_jawab ?? null,
+        $appointment->jabatan ?? null,
+        $appointment->bahagian ?? null,
+        $appointment->unit ?? null
+    );
 
     $stockDeductedText = !empty($appointment->stock_deducted) ? 'Ya' : 'Tidak';
 
@@ -727,7 +779,7 @@ if (!empty($appointment->completion_notes)) {
     <div class="card item-card">
         <div class="card-header">
             <h2>Maklumat Barang Disewa</h2>
-            <span>Maklumat item</span>
+            <span>Item Information</span>
         </div>
 
         <div class="card-body">

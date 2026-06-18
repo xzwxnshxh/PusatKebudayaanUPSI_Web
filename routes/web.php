@@ -14,6 +14,9 @@ use App\Http\Controllers\AdminAppointmentRecordController;
 use App\Http\Controllers\AdminRentalRecordController;
 use App\Http\Controllers\AdminAppContentController;
 
+use App\Http\Controllers\ClientAuthController;
+use App\Http\Controllers\ClientWebController;
+
 use App\Http\Middleware\AdminAuth;
 
 /*
@@ -91,7 +94,10 @@ Route::post('/api/appointments', function (Request $request) {
         $item = null;
 
         if ($itemId && Schema::hasTable('items')) {
-            $item = DB::table('items')->where('id', $itemId)->lockForUpdate()->first();
+            $item = DB::table('items')
+                ->where('id', $itemId)
+                ->lockForUpdate()
+                ->first();
         }
 
         if ($item) {
@@ -234,21 +240,19 @@ Route::post('/api/appointments', function (Request $request) {
 
 /*
 |--------------------------------------------------------------------------
-| Main Route
-|--------------------------------------------------------------------------
-| Bila buka web, terus pergi ke Login Admin
+| Main Welcome Route
 |--------------------------------------------------------------------------
 */
 
 Route::get('/', function () {
-    return redirect('/admin/login');
-});
+    return view('welcome');
+})->name('welcome');
 
 /*
 |--------------------------------------------------------------------------
 | Admin Authentication
 |--------------------------------------------------------------------------
-| Route login mesti berada di luar middleware
+| Route login mesti berada di luar middleware.
 |--------------------------------------------------------------------------
 */
 
@@ -259,7 +263,7 @@ Route::post('/admin/login', [AdminAuthController::class, 'login']);
 |--------------------------------------------------------------------------
 | Protected Admin Routes
 |--------------------------------------------------------------------------
-| Semua route dalam group ini hanya boleh akses selepas admin login
+| Jangan ubah route admin.
 |--------------------------------------------------------------------------
 */
 
@@ -271,7 +275,8 @@ Route::middleware([AdminAuth::class])->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::get('/admin/dashboard', [AdminDashboardController::class, 'index']); 
+    Route::get('/admin/dashboard', [AdminDashboardController::class, 'index']);
+
     Route::post('/admin/posters/upload', [AdminAppContentController::class, 'uploadPoster']);
     Route::delete('/admin/posters/{poster}', [AdminAppContentController::class, 'deletePoster']);
 
@@ -313,7 +318,6 @@ Route::middleware([AdminAuth::class])->group(function () {
     */
 
     Route::get('/admin/appointments', [AdminAppointmentController::class, 'index']);
-
     Route::delete('/admin/appointments/bulk-delete', [AdminAppointmentController::class, 'bulkDelete']);
 
     /*
@@ -378,4 +382,190 @@ Route::middleware([AdminAuth::class])->group(function () {
     */
 
     Route::get('/admin/logout', [AdminAuthController::class, 'logout']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Client Routes
+|--------------------------------------------------------------------------
+| Route ini disusun ikut nama route yang memang digunakan dalam blade baru.
+| Jangan letak dalam AdminAuth middleware.
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('client')->name('client.')->group(function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Entry
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/', function () {
+        return redirect()->route('client.home');
+    })->name('index');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Authentication
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/login', [ClientAuthController::class, 'showLogin'])
+        ->name('login');
+
+    Route::post('/login', [ClientAuthController::class, 'login'])
+        ->name('login.submit');
+
+    Route::get('/register', [ClientAuthController::class, 'showRegister'])
+        ->name('register');
+
+    Route::post('/register', [ClientAuthController::class, 'register'])
+        ->name('register.submit');
+
+    Route::get('/forgot-password', [ClientAuthController::class, 'showForgotPassword'])
+        ->name('forgot-password');
+
+    Route::post('/forgot-password', [ClientAuthController::class, 'sendResetInstruction'])
+        ->name('forgot-password.submit');
+
+    Route::get('/complete-profile', [ClientAuthController::class, 'showCompleteProfile'])
+        ->name('complete-profile');
+
+    Route::post('/complete-profile', [ClientAuthController::class, 'updateProfile'])
+        ->name('complete-profile.submit');
+
+    Route::get('/logout', [ClientAuthController::class, 'logout'])
+        ->name('logout');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Homepage
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/home', [ClientWebController::class, 'home'])
+        ->name('home');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Items
+    |--------------------------------------------------------------------------
+    | Blade guna:
+    | - client.items
+    | - client.items.show
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/items', [ClientWebController::class, 'items'])
+        ->name('items');
+
+    Route::get('/items/{id}', [ClientWebController::class, 'itemDetail'])
+        ->name('items.show');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Cart
+    |--------------------------------------------------------------------------
+    | Blade guna:
+    | - client.cart
+    | - client.cart.add
+    | - client.cart.update
+    | - client.cart.remove
+    | - client.cart.clear
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/cart', [ClientWebController::class, 'cart'])
+        ->name('cart');
+
+    Route::post('/cart/add/{id}', [ClientWebController::class, 'addToCart'])
+        ->name('cart.add');
+
+    Route::post('/cart/update', [ClientWebController::class, 'updateCart'])
+        ->name('cart.update');
+
+    Route::get('/cart/remove/{id}', [ClientWebController::class, 'removeCartItem'])
+        ->name('cart.remove');
+
+    Route::get('/cart/clear', [ClientWebController::class, 'clearCart'])
+        ->name('cart.clear');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Booking
+    |--------------------------------------------------------------------------
+    | Blade guna:
+    | - client.booking
+    | - client.booking.store
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/booking', [ClientWebController::class, 'booking'])
+        ->name('booking');
+
+    Route::post('/booking/store', [ClientWebController::class, 'storeBooking'])
+        ->name('booking.store');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Appointment Status
+    |--------------------------------------------------------------------------
+    | Blade guna:
+    | - client.status
+    | - client.status.show
+    | - client.status.cancel
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/status', [ClientWebController::class, 'status'])
+        ->name('status');
+
+    Route::get('/status/{id}', [ClientWebController::class, 'statusDetail'])
+        ->name('status.show');
+
+    Route::post('/status/{id}/cancel', [ClientWebController::class, 'cancelAppointment'])
+        ->name('status.cancel');
+
+    Route::delete('/status/{id}/delete', [ClientWebController::class, 'deleteAppointment'])
+    ->name('status.delete');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Client Rental Records
+    |--------------------------------------------------------------------------
+    | Controller method sebenar:
+    | - rentalRecords
+    | - rentalRecordDetail
+    |
+    | Blade guna:
+    | - client.records
+    | - client.records.show
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/records', [ClientWebController::class, 'rentalRecords'])
+        ->name('records');
+
+    Route::get('/records/{id}', [ClientWebController::class, 'rentalRecordDetail'])
+        ->name('records.show');
+
+    Route::delete('/records/{id}/delete', [ClientWebController::class, 'deleteRentalRecord'])
+    ->name('records.delete');
+    
+    /*
+    |--------------------------------------------------------------------------
+    | Client Profile
+    |--------------------------------------------------------------------------
+    | Blade guna:
+    | - client.profile
+    | - client.profile.update
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/profile', [ClientWebController::class, 'profile'])
+        ->name('profile');
+
+    Route::post('/profile/update', [ClientWebController::class, 'updateProfile'])
+        ->name('profile.update');
 });

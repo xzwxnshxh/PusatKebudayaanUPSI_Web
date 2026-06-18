@@ -346,7 +346,7 @@
     <div class="card">
         <div class="card-header">
             <h2>Maklumat Barang Disewa</h2>
-            <span>Maklumat item</span>
+            <span>Item Information</span>
         </div>
 
         <div class="card-body">
