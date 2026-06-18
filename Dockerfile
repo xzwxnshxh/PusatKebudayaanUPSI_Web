@@ -12,6 +12,7 @@ FROM php:8.4-apache
 # Set production environment variables
 ENV APACHE_DOCUMENT_ROOT /var/www/html/public
 ENV COMPOSER_ALLOW_SUPERUSER 1
+ENV LOG_CHANNEL=stderr
 
 # Install essential system utilities
 RUN apt-get update && apt-get install -y \
@@ -25,7 +26,7 @@ RUN apt-get update && apt-get install -y \
 # We use the docker-php-extension-installer helper to make this process clean and fast
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 RUN chmod +x /usr/local/bin/install-php-extensions && \
-    install-php-extensions gd pdo_mysql bcmath zip opcache
+    install-php-extensions gd pdo_mysql pdo_pgsql bcmath zip opcache
 
 # Enable Apache mod_rewrite (crucial for Laravel routing)
 RUN a2enmod rewrite
@@ -53,8 +54,8 @@ RUN mkdir -p storage/framework/cache/data \
              storage/framework/sessions \
              storage/framework/views \
              storage/logs && \
-    chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && \
-    chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+    chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/database && \
+    chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/database
 
 # Expose port 80
 EXPOSE 80
