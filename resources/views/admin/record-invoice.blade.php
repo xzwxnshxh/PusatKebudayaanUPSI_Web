@@ -260,6 +260,20 @@
     $isStudent = strtolower($record->client_type ?? '') === 'pelajar';
 
     $invoiceUrl = $record->invoice_file ?? '';
+
+    if ($invoiceUrl) {
+        $invoicePath = ltrim(str_replace('\\', '/', parse_url($invoiceUrl, PHP_URL_PATH) ?: $invoiceUrl), '/');
+
+        foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+            if (str_starts_with($invoicePath, $prefix)) {
+                $invoicePath = substr($invoicePath, strlen($prefix));
+                break;
+            }
+        }
+
+        $invoiceUrl = route('invoices.public', basename($invoicePath));
+    }
+
     $path = parse_url($invoiceUrl, PHP_URL_PATH);
     $extension = strtolower(pathinfo($path ?? '', PATHINFO_EXTENSION));
     $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'webp']);

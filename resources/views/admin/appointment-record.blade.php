@@ -388,6 +388,21 @@
         ?? $appointment->invoice_file
         ?? $appointment->invoice_url
         ?? null;
+
+    $currentInvoiceUrl = '';
+
+    if (!empty($currentInvoiceFile)) {
+        $currentInvoicePath = ltrim(str_replace('\\', '/', parse_url($currentInvoiceFile, PHP_URL_PATH) ?: $currentInvoiceFile), '/');
+
+        foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+            if (str_starts_with($currentInvoicePath, $prefix)) {
+                $currentInvoicePath = substr($currentInvoicePath, strlen($prefix));
+                break;
+            }
+        }
+
+        $currentInvoiceUrl = route('invoices.public', basename($currentInvoicePath));
+    }
 @endphp
 
 <div class="container">
@@ -501,7 +516,7 @@
                             <div class="invoice-current" id="currentInvoiceBox">
                                 Fail invois semasa telah dimuat naik.
                                 <br>
-                                <a href="{{ $currentInvoiceFile }}" target="_blank">Lihat Invois / Bukti</a>
+                                <a href="{{ $currentInvoiceUrl }}" target="_blank">Lihat Invois / Bukti</a>
                             </div>
                         @else
                             <div class="invoice-current" id="currentInvoiceBox">

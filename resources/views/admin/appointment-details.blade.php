@@ -1049,8 +1049,20 @@ if (!empty($appointment->completion_notes)) {
                                 <label>File Invois / Bukti</label>
                                 <div>
                                     @if(!empty($rentalRecord->invoice_file))
+                                        @php
+                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($rentalRecord->invoice_file, PHP_URL_PATH) ?: $rentalRecord->invoice_file), '/');
+
+                                            foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+                                                if (str_starts_with($invoicePath, $prefix)) {
+                                                    $invoicePath = substr($invoicePath, strlen($prefix));
+                                                    break;
+                                                }
+                                            }
+
+                                            $invoiceUrl = route('invoices.public', basename($invoicePath));
+                                        @endphp
                                         <a 
-                                            href="{{ $rentalRecord->invoice_file }}" 
+                                            href="{{ $invoiceUrl }}" 
                                             target="_blank" 
                                             class="invoice-proof-btn"
                                         >
@@ -1096,8 +1108,20 @@ if (!empty($appointment->completion_notes)) {
                                 <label>File Invois / Bukti</label>
                                 <div>
                                     @if(!empty($rentalRecord->invoice_file))
+                                        @php
+                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($rentalRecord->invoice_file, PHP_URL_PATH) ?: $rentalRecord->invoice_file), '/');
+
+                                            foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+                                                if (str_starts_with($invoicePath, $prefix)) {
+                                                    $invoicePath = substr($invoicePath, strlen($prefix));
+                                                    break;
+                                                }
+                                            }
+
+                                            $invoiceUrl = route('invoices.public', basename($invoicePath));
+                                        @endphp
                                         <a 
-                                            href="{{ $rentalRecord->invoice_file }}" 
+                                            href="{{ $invoiceUrl }}" 
                                             target="_blank" 
                                             class="invoice-proof-btn"
                                         >

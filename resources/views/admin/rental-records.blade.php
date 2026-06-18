@@ -1008,8 +1008,20 @@
                                     <a href="/admin/appointments/{{ $record->appointment_id }}" class="view-btn">View</a>
 
                                     @if(!empty($record->invoice_file))
+                                        @php
+                                            $invoicePath = ltrim(str_replace('\\', '/', parse_url($record->invoice_file, PHP_URL_PATH) ?: $record->invoice_file), '/');
+
+                                            foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+                                                if (str_starts_with($invoicePath, $prefix)) {
+                                                    $invoicePath = substr($invoicePath, strlen($prefix));
+                                                    break;
+                                                }
+                                            }
+
+                                            $invoiceUrl = route('invoices.public', basename($invoicePath));
+                                        @endphp
                                         <a 
-                                            href="{{ $record->invoice_file }}" 
+                                            href="{{ $invoiceUrl }}" 
                                             target="_blank" 
                                             class="invoice-btn"
                                         >

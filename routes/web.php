@@ -249,23 +249,46 @@ Route::get('/', function () {
     return view('welcome');
 })->name('welcome');
 
-Route::get('/invoices/{filename}', function ($filename) {
-    $filename = ltrim(str_replace('\\', '/', $filename), '/');
+$invoiceResponse = function ($filename) {
+    $filename = ltrim(str_replace('\\', '/', (string) $filename), '/');
 
     abort_if($filename === '' || str_contains($filename, '..'), 404);
-    abort_unless(Storage::disk('public')->exists('invoices/' . $filename), 404);
 
-    return Storage::disk('public')->response('invoices/' . $filename);
-})->where('filename', '.*')->name('invoices.public');
-
-Route::get('/storage/invoices/{filename}', function ($filename) {
-    $filename = ltrim(str_replace('\\', '/', $filename), '/');
+    foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+        if (str_starts_with($filename, $prefix)) {
+            $filename = substr($filename, strlen($prefix));
+            break;
+        }
+    }
 
     abort_if($filename === '' || str_contains($filename, '..'), 404);
-    abort_unless(Storage::disk('public')->exists('invoices/' . $filename), 404);
 
-    return Storage::disk('public')->response('invoices/' . $filename);
-})->where('filename', '.*')->name('invoices.storage');
+    $storagePath = 'invoices/' . $filename;
+
+    if (Storage::disk('public')->exists($storagePath)) {
+        return Storage::disk('public')->response($storagePath);
+    }
+
+    $legacyPath = public_path('uploads/invoices/' . $filename);
+
+    if (is_file($legacyPath)) {
+        return response()->file($legacyPath);
+    }
+
+    abort(404);
+};
+
+Route::get('/invoices/{filename}', $invoiceResponse)
+    ->where('filename', '.*')
+    ->name('invoices.public');
+
+Route::get('/storage/invoices/{filename}', $invoiceResponse)
+    ->where('filename', '.*')
+    ->name('invoices.storage');
+
+Route::get('/uploads/invoices/{filename}', $invoiceResponse)
+    ->where('filename', '.*')
+    ->name('invoices.uploads');
 
 /*
 |--------------------------------------------------------------------------

@@ -260,6 +260,35 @@ class ClientWebController extends Controller
         return asset('storage/' . $path);
     }
 
+    private function buildInvoiceUrl(?string $path): string
+    {
+        $path = trim((string) $path);
+
+        if ($path === '') {
+            return '';
+        }
+
+        $path = str_replace('\\', '/', $path);
+        $urlPath = parse_url($path, PHP_URL_PATH) ?: $path;
+        $urlPath = ltrim($urlPath, '/');
+
+        foreach (['storage/invoices/', 'public/invoices/', 'invoices/', 'uploads/invoices/'] as $prefix) {
+            if (str_starts_with($urlPath, $prefix)) {
+                return route('invoices.public', substr($urlPath, strlen($prefix)));
+            }
+        }
+
+        if (!str_contains($urlPath, '/')) {
+            return route('invoices.public', $urlPath);
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        return $this->buildImageUrl($path);
+    }
+
     private function itemImage($item): string
     {
         $image = $item->image_url ?? $item->image ?? $item->photo ?? '';
@@ -2390,7 +2419,7 @@ if ($this->hasTable('profiles')) {
             ''
         );
 
-        return $invoice !== '' ? $this->buildImageUrl($invoice) : '';
+        return $invoice !== '' ? $this->buildInvoiceUrl($invoice) : '';
     }
 
     public function helperImageUrl(?string $path): string
