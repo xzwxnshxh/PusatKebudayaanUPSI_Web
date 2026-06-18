@@ -9,6 +9,9 @@ use Carbon\Carbon;
 
 class AdminRentalRecordController extends Controller
 {
+    private array $schemaTableCache = [];
+    private array $schemaColumnsCache = [];
+
     private function adminName()
     {
         return session('admin_name', env('ADMIN_NAME', 'Admin'));
@@ -16,12 +19,47 @@ class AdminRentalRecordController extends Controller
 
     private function hasTable($table)
     {
-        return Schema::hasTable($table);
+        $table = trim((string) $table);
+
+        if ($table === '') {
+            return false;
+        }
+
+        if (array_key_exists($table, $this->schemaTableCache)) {
+            return $this->schemaTableCache[$table];
+        }
+
+        try {
+            $this->schemaTableCache[$table] = Schema::hasTable($table);
+        } catch (\Throwable $e) {
+            $this->schemaTableCache[$table] = false;
+        }
+
+        return $this->schemaTableCache[$table];
     }
 
     private function hasColumn($table, $column)
     {
-        return Schema::hasColumn($table, $column);
+        $table = trim((string) $table);
+        $column = trim((string) $column);
+
+        if ($table === '' || $column === '') {
+            return false;
+        }
+
+        if (!array_key_exists($table, $this->schemaColumnsCache)) {
+            if (!$this->hasTable($table)) {
+                $this->schemaColumnsCache[$table] = [];
+            } else {
+                try {
+                    $this->schemaColumnsCache[$table] = Schema::getColumnListing($table);
+                } catch (\Throwable $e) {
+                    $this->schemaColumnsCache[$table] = [];
+                }
+            }
+        }
+
+        return in_array($column, $this->schemaColumnsCache[$table], true);
     }
 
     private function monthName($month)
