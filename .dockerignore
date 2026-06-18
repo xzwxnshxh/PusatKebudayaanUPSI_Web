@@ -2,5 +2,14 @@
 /vendor
 .env
 .git
+.github
 /public/storage
 /public/build
+/tests
+.phpunit.cache
+phpunit.xml
+Dockerfile
+.dockerignore
+.editorconfig
+.gitattributes
+.npmrc
