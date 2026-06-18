@@ -1916,7 +1916,7 @@ if ($this->hasTable('profiles')) {
         $deletedCount = count($deletableIds);
         $skippedCount = count($ids) - $deletedCount;
 
-        $message = $deletedCount . ' rekod berjaya dipadam daripada paparan pelanggan. Data masih kekal dalam database.';
+        $message = $deletedCount . ' rekod berjaya dihilangkan daripada paparan pelanggan. Data masih kekal dalam database.';
 
         if ($skippedCount > 0) {
             $message .= ' ' . $skippedCount . ' rekod tidak dipadam kerana bukan Completed atau Cancelled.';

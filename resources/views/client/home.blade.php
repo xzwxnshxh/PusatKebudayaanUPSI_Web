@@ -34,7 +34,6 @@
                 <span class="panel-icon">🖼️</span>
                 <div>
                     <h2>Poster Terkini</h2>
-                    <p>Auto slide mengikut poster yang dimuat naik oleh admin.</p>
                 </div>
             </div>
 
@@ -70,7 +69,6 @@
                 <span class="panel-icon gold">📣</span>
                 <div>
                     <h2>Hebahan</h2>
-                    <p>Hebahan rasmi daripada admin.</p>
                 </div>
             </div>
 
