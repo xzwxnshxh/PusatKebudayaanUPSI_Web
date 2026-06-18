@@ -146,7 +146,7 @@ class AdminAppointmentController extends Controller
 
             $file = $request->file('invoice_file');
             $storedPath = $file->store('invoices', 'public');
-            $invoiceFile = Storage::url($storedPath);
+            $invoiceFile = route('invoices.public', basename($storedPath));
         }
 
         return $invoiceFile;

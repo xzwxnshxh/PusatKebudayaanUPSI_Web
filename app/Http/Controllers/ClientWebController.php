@@ -241,6 +241,14 @@ class ClientWebController extends Controller
 
         $path = ltrim($path, '/');
 
+        if (str_starts_with($path, 'storage/invoices/')) {
+            return route('invoices.public', substr($path, strlen('storage/invoices/')));
+        }
+
+        if (str_starts_with($path, 'invoices/')) {
+            return route('invoices.public', substr($path, strlen('invoices/')));
+        }
+
         if (str_starts_with($path, 'storage/') || str_starts_with($path, 'uploads/')) {
             return asset($path);
         }

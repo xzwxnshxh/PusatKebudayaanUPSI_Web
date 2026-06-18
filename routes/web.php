@@ -249,7 +249,7 @@ Route::get('/', function () {
     return view('welcome');
 })->name('welcome');
 
-Route::get('/storage/invoices/{filename}', function ($filename) {
+Route::get('/invoices/{filename}', function ($filename) {
     $filename = ltrim(str_replace('\\', '/', $filename), '/');
 
     abort_if($filename === '' || str_contains($filename, '..'), 404);
@@ -257,6 +257,15 @@ Route::get('/storage/invoices/{filename}', function ($filename) {
 
     return Storage::disk('public')->response('invoices/' . $filename);
 })->where('filename', '.*')->name('invoices.public');
+
+Route::get('/storage/invoices/{filename}', function ($filename) {
+    $filename = ltrim(str_replace('\\', '/', $filename), '/');
+
+    abort_if($filename === '' || str_contains($filename, '..'), 404);
+    abort_unless(Storage::disk('public')->exists('invoices/' . $filename), 404);
+
+    return Storage::disk('public')->response('invoices/' . $filename);
+})->where('filename', '.*')->name('invoices.storage');
 
 /*
 |--------------------------------------------------------------------------
