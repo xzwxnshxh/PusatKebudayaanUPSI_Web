@@ -9,7 +9,7 @@ mkdir -p \
   storage/app/public \
   bootstrap/cache
 
-required_env="APP_KEY APP_URL DB_CONNECTION DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD SUPABASE_URL SUPABASE_ANON_KEY ADMIN_USERNAME ADMIN_PASSWORD"
+required_env="APP_KEY APP_URL DB_CONNECTION DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD SUPABASE_URL SUPABASE_ANON_KEY"
 
 for name in $required_env; do
   eval "value=\${$name:-}"

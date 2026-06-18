@@ -369,13 +369,14 @@
                 <form action="/admin/login" method="POST">
                     @csrf
 
-                    <label>Username</label>
+                    <label>Emel Admin Supabase</label>
                     <div class="input-group">
                         <span class="input-icon">👤</span>
                         <input 
-                            type="text" 
-                            name="username" 
-                            placeholder="Masukkan username" 
+                            type="email" 
+                            name="email" 
+                            value="{{ old('email') }}"
+                            placeholder="Masukkan emel admin" 
                             required
                         >
                     </div>
@@ -398,7 +399,7 @@
                 </form>
 
                 <div class="bottom-note">
-                    Sila masukkan username dan kata laluan untuk mengakses sistem pengurusan admin.
+                    Sila log masuk menggunakan akaun admin yang didaftarkan di Supabase Auth.
                 </div>
 
                 <div class="copyright">

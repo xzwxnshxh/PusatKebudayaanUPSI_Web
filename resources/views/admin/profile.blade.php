@@ -196,83 +196,27 @@
         </div>
     @endif
 
-    <form action="/admin/profile/update" method="POST">
-        @csrf
+    <div class="form-group">
+        <label>Nama Admin</label>
+        <input type="text" value="{{ $adminName ?? 'ADMIN' }}" readonly>
+    </div>
 
-        <div class="form-group">
-            <label>Nama Admin</label>
-            <input 
-                type="text" 
-                name="admin_name" 
-                value="{{ old('admin_name', $adminName ?? 'ADMIN') }}" 
-                required
-            >
+    <div class="form-group">
+        <label>Emel Supabase</label>
+        <input type="email" value="{{ $adminEmail ?? '-' }}" readonly>
+    </div>
+
+    <div class="form-group">
+        <label>Status / Role Supabase</label>
+        <input
+            type="text"
+            value="{{ $adminRole ?? 'admin' }}"
+            readonly
+        >
+        <div class="note">
+            Kata laluan dan akses admin dikawal di Supabase Auth metadata. Profile client mungkin masih memaparkan kategori seperti Pelajar/Staf kerana table profiles digunakan untuk maklumat pelanggan.
         </div>
-
-        <div class="form-group">
-            <label>Username Admin</label>
-            <input 
-                type="text" 
-                name="admin_username" 
-                value="{{ old('admin_username', $adminUsername ?? 'adminPuskeb') }}" 
-                required
-            >
-        </div>
-
-        <div class="form-group">
-            <label>Kata Laluan Baru</label>
-
-            <div class="password-wrapper">
-                <input 
-                    type="password" 
-                    name="new_password" 
-                    id="newPassword"
-                    placeholder="Kosongkan jika tidak mahu ubah kata laluan"
-                >
-
-                <button 
-                    type="button" 
-                    class="toggle-password" 
-                    onclick="togglePassword('newPassword', 'eyeNewPassword')"
-                >
-                    <span id="eyeNewPassword">👁️</span>
-                </button>
-            </div>
-
-            <div class="note">
-                Isi bahagian ini hanya jika mahu tukar kata laluan admin.
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label>Sahkan Kata Laluan</label>
-
-            <div class="password-wrapper">
-                <input 
-                    type="password" 
-                    name="confirm_password" 
-                    id="confirmPassword"
-                    placeholder="Masukkan semula kata laluan baru"
-                >
-
-                <button 
-                    type="button" 
-                    class="toggle-password" 
-                    onclick="togglePassword('confirmPassword', 'eyeConfirmPassword')"
-                >
-                    <span id="eyeConfirmPassword">👁️</span>
-                </button>
-            </div>
-
-            <div class="note">
-                Kata laluan baru dan sahkan kata laluan mesti sama.
-            </div>
-        </div>
-
-        <button type="submit" class="submit-btn">
-            KEMASKINI PROFILE
-        </button>
-    </form>
+    </div>
 
     <a href="/admin/dashboard" class="back-link">
         ← Kembali ke Dashboard
