@@ -10,12 +10,26 @@ class ClientAuthController extends Controller
 {
     private function supabaseUrl(): string
     {
-        return rtrim(config('services.supabase.url') ?? env('SUPABASE_URL'), '/');
+        return rtrim((string) (config('services.supabase.url') ?? env('SUPABASE_URL')), '/');
     }
 
     private function supabaseKey(): string
     {
-        return config('services.supabase.anon_key') ?? env('SUPABASE_ANON_KEY');
+        return (string) (config('services.supabase.anon_key') ?? env('SUPABASE_ANON_KEY') ?? '');
+    }
+
+    private function supabaseIsConfigured(): bool
+    {
+        return $this->supabaseUrl() !== '' && $this->supabaseKey() !== '';
+    }
+
+    private function supabaseNotConfiguredResponse()
+    {
+        return back()
+            ->withInput(request()->except('password', 'password_confirmation'))
+            ->withErrors([
+                'email' => 'Konfigurasi Supabase belum lengkap di server. Sila semak SUPABASE_URL dan SUPABASE_ANON_KEY di Render.',
+            ]);
     }
 
     private function headers(?string $accessToken = null): array
@@ -59,6 +73,10 @@ class ClientAuthController extends Controller
 
     public function register(Request $request)
     {
+        if (!$this->supabaseIsConfigured()) {
+            return $this->supabaseNotConfiguredResponse();
+        }
+
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'phone' => ['required', 'string', 'max:30'],
@@ -76,7 +94,7 @@ class ClientAuthController extends Controller
             'password.regex' => 'Kata laluan mesti ada huruf besar, nombor dan simbol khas.',
         ]);
 
-        $response = Http::withHeaders($this->headers())
+        $response = Http::timeout(20)->withHeaders($this->headers())
             ->post($this->supabaseUrl() . '/auth/v1/signup', [
                 'email' => $validated['email'],
                 'password' => $validated['password'],
@@ -114,12 +132,16 @@ class ClientAuthController extends Controller
 
     public function login(Request $request)
     {
+        if (!$this->supabaseIsConfigured()) {
+            return $this->supabaseNotConfiguredResponse();
+        }
+
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        $response = Http::withHeaders($this->headers())
+        $response = Http::timeout(20)->withHeaders($this->headers())
             ->post($this->supabaseUrl() . '/auth/v1/token?grant_type=password', [
                 'email' => $validated['email'],
                 'password' => $validated['password'],
@@ -174,6 +196,10 @@ class ClientAuthController extends Controller
 
     public function updateProfile(Request $request)
     {
+        if (!$this->supabaseIsConfigured()) {
+            return $this->supabaseNotConfiguredResponse();
+        }
+
         if (!session()->has('client_id')) {
             return redirect()->route('client.login')
                 ->withErrors(['email' => 'Sila log masuk dahulu.']);
@@ -223,7 +249,7 @@ class ClientAuthController extends Controller
             'updated_at' => now()->toISOString(),
         ];
 
-        $response = Http::withHeaders(array_merge($this->headers($accessToken), [
+        $response = Http::timeout(20)->withHeaders(array_merge($this->headers($accessToken), [
                 'Prefer' => 'resolution=merge-duplicates,return=representation',
             ]))
             ->post($this->supabaseUrl() . '/rest/v1/profiles?on_conflict=id', [$profileData]);
@@ -240,11 +266,15 @@ class ClientAuthController extends Controller
 
     public function sendResetInstruction(Request $request)
     {
+        if (!$this->supabaseIsConfigured()) {
+            return $this->supabaseNotConfiguredResponse();
+        }
+
         $validated = $request->validate([
             'email' => ['required', 'email'],
         ]);
 
-        $response = Http::withHeaders($this->headers())
+        $response = Http::timeout(20)->withHeaders($this->headers())
             ->post($this->supabaseUrl() . '/auth/v1/recover', [
                 'email' => $validated['email'],
             ]);
@@ -264,7 +294,7 @@ class ClientAuthController extends Controller
         $accessToken = session('supabase_access_token');
 
         if ($accessToken) {
-            Http::withHeaders($this->headers($accessToken))
+            Http::timeout(20)->withHeaders($this->headers($accessToken))
                 ->post($this->supabaseUrl() . '/auth/v1/logout');
         }
 
@@ -284,7 +314,7 @@ class ClientAuthController extends Controller
             return null;
         }
 
-        $response = Http::withHeaders($this->headers($accessToken))
+        $response = Http::timeout(20)->withHeaders($this->headers($accessToken))
             ->get($this->supabaseUrl() . '/rest/v1/profiles', [
                 'id' => 'eq.' . $clientId,
                 'select' => '*',
@@ -312,7 +342,7 @@ class ClientAuthController extends Controller
         $path = $clientId . '/profile_' . time() . '_' . Str::random(8) . '.' . $extension;
         $mimeType = $file->getMimeType() ?: 'image/jpeg';
 
-        $response = Http::withHeaders([
+        $response = Http::timeout(20)->withHeaders([
                 'apikey' => $this->supabaseKey(),
                 'Authorization' => 'Bearer ' . $accessToken,
                 'Content-Type' => $mimeType,
