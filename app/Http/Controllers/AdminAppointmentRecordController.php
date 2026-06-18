@@ -730,7 +730,7 @@ class AdminAppointmentRecordController extends Controller
 
         $deleted = $this->archiveAppointmentRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod temu janji berjaya dihide daripada paparan Rekod Temu Janji. Data masih kekal dalam database.');
+        return back()->with('success', $deleted . ' rekod temu janji berjaya dipadam daripada paparan Rekod Temu Janji. Data masih kekal dalam database.');
     }
 
     public function deleteByYear(Request $request)
@@ -763,6 +763,6 @@ class AdminAppointmentRecordController extends Controller
 
         $deleted = $this->archiveAppointmentRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod temu janji tahun ' . $year . ' berjaya dihide daripada paparan Rekod Temu Janji. Data masih kekal dalam database.');
+        return back()->with('success', $deleted . ' rekod temu janji tahun ' . $year . ' berjaya dipadam daripada paparan Rekod Temu Janji. Data masih kekal dalam database.');
     }
 }

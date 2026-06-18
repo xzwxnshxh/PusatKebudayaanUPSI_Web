@@ -830,7 +830,7 @@
                     @csrf
                     @method('DELETE')
                     <input type="hidden" name="record_ids" id="appointmentSelectedIds">
-                    <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:12px; padding:12px 18px; font-weight:900; cursor:pointer;">
+                    <button type="button" id="appointmentBulkDeleteButton" style="background:#fecaca; color:#991b1b; border:none; border-radius:12px; padding:12px 18px; font-weight:900; cursor:pointer;">
                         Padam Rekod Dipilih
                     </button>
                 </form>
@@ -851,14 +851,14 @@
             </div>
 
             <div style="background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 14px; border-radius:14px; font-size:13px; font-weight:800; margin-bottom:15px;">
-                Nota: Padam di sini hanya hide/archive rekod daripada paparan Rekod Temu Janji. Data asal masih kekal dalam database.
+                Nota: Padam di sini hanya memadam rekod daripada paparan Rekod Temu Janji. Data asal masih kekal dalam database.
             </div>
 
             <div class="table-wrapper">
                 <table>
                     <thead>
                         <tr>
-                            <th style="width:55px;"><input type="checkbox" id="appointmentSelectAll" onchange="toggleAppointmentSelectAll(this)"></th>
+                            <th class="appointment-select-col" style="display:none;width:55px;"><input type="checkbox" id="appointmentSelectAll" onchange="toggleAppointmentSelectAll(this)"></th>
                             <th style="width:55px;">No.</th>
                             <th style="width:150px;">Nama Pelanggan</th>
                             <th style="width:130px;">Jenis Pelanggan</th>
@@ -898,7 +898,7 @@
                             @endphp
 
                             <tr>
-                                <td>
+                                <td class="appointment-select-col" style="display:none;">
                                     <input type="checkbox" class="appointment-record-checkbox" value="{{ $record->id }}" onchange="updateAppointmentSelectedIds()">
                                 </td>
                                 <td>{{ $loop->iteration }}</td>
@@ -946,8 +946,14 @@
     function updateAppointmentSelectedIds() {
         const checked = Array.from(document.querySelectorAll('.appointment-record-checkbox:checked')).map(item => item.value);
         const hiddenInput = document.getElementById('appointmentSelectedIds');
+        const deleteButton = document.getElementById('appointmentBulkDeleteButton');
         if (hiddenInput) {
             hiddenInput.value = checked.join(',');
+        }
+
+        if (deleteButton) {
+            deleteButton.style.background = checked.length > 0 ? '#dc2626' : '#fecaca';
+            deleteButton.style.color = checked.length > 0 ? 'white' : '#991b1b';
         }
 
         const selectAll = document.getElementById('appointmentSelectAll');
@@ -964,15 +970,52 @@
         updateAppointmentSelectedIds();
     }
 
+    let appointmentDeleteMode = false;
+
+    function setAppointmentDeleteMode(active) {
+        appointmentDeleteMode = active;
+        document.querySelectorAll('.appointment-select-col').forEach(col => {
+            col.style.display = active ? '' : 'none';
+        });
+
+        if (!active) {
+            document.querySelectorAll('.appointment-record-checkbox').forEach(item => {
+                item.checked = false;
+            });
+
+            const selectAll = document.getElementById('appointmentSelectAll');
+            if (selectAll) {
+                selectAll.checked = false;
+            }
+        }
+
+        updateAppointmentSelectedIds();
+    }
+
+    const appointmentBulkDeleteButton = document.getElementById('appointmentBulkDeleteButton');
+    if (appointmentBulkDeleteButton) {
+        appointmentBulkDeleteButton.addEventListener('click', function () {
+            if (!appointmentDeleteMode) {
+                setAppointmentDeleteMode(true);
+                return;
+            }
+
+            const form = document.getElementById('appointmentBulkDeleteForm');
+            if (form && confirmAppointmentBulkDelete()) {
+                form.submit();
+            }
+        });
+    }
+
     function confirmAppointmentBulkDelete() {
         updateAppointmentSelectedIds();
         const value = document.getElementById('appointmentSelectedIds').value;
         if (!value) {
-            alert('Sila pilih sekurang-kurangnya satu rekod temu janji untuk dihide/archive.');
+            alert('Sila pilih sekurang-kurangnya satu rekod temu janji untuk dipadam.');
             return false;
         }
 
-        if (!confirm('Pengesahan pertama: Hide/archive rekod temu janji terpilih daripada paparan Rekod Temu Janji?')) {
+        if (!confirm('Pengesahan pertama: Padam rekod temu janji terpilih daripada paparan Rekod Temu Janji?')) {
             return false;
         }
 
@@ -980,7 +1023,7 @@
     }
 
     function confirmAppointmentYearDelete() {
-        if (!confirm('Pengesahan pertama: Hide/archive semua rekod temu janji untuk tahun yang dipilih daripada paparan Rekod Temu Janji?')) {
+        if (!confirm('Pengesahan pertama: Padam semua rekod temu janji untuk tahun yang dipilih daripada paparan Rekod Temu Janji?')) {
             return false;
         }
 

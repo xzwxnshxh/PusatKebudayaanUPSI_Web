@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 
 use App\Http\Controllers\AdminAuthController;
@@ -247,6 +248,15 @@ Route::post('/api/appointments', function (Request $request) {
 Route::get('/', function () {
     return view('welcome');
 })->name('welcome');
+
+Route::get('/storage/invoices/{filename}', function ($filename) {
+    $filename = ltrim(str_replace('\\', '/', $filename), '/');
+
+    abort_if($filename === '' || str_contains($filename, '..'), 404);
+    abort_unless(Storage::disk('public')->exists('invoices/' . $filename), 404);
+
+    return Storage::disk('public')->response('invoices/' . $filename);
+})->where('filename', '.*')->name('invoices.public');
 
 /*
 |--------------------------------------------------------------------------

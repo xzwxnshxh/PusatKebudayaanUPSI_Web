@@ -876,7 +876,7 @@ $categoryNames = strtolower($record->category_names ?? '');
 
         $deleted = $this->archiveRentalRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod sewaan berjaya dihide daripada paparan Rekod Sewaan. Data masih kekal dalam database.');
+        return back()->with('success', $deleted . ' rekod sewaan berjaya dipadam daripada paparan Rekod Sewaan. Data masih kekal dalam database.');
     }
 
     public function deleteByYear(Request $request)
@@ -914,6 +914,6 @@ $categoryNames = strtolower($record->category_names ?? '');
 
         $deleted = $this->archiveRentalRecords($ids);
 
-        return back()->with('success', $deleted . ' rekod sewaan tahun ' . $year . ' berjaya dihide daripada paparan Rekod Sewaan. Data masih kekal dalam database.');
+        return back()->with('success', $deleted . ' rekod sewaan tahun ' . $year . ' berjaya dipadam daripada paparan Rekod Sewaan. Data masih kekal dalam database.');
     }
 }

@@ -902,7 +902,7 @@
                     @csrf
                     @method('DELETE')
                     <input type="hidden" name="record_ids" id="rentalSelectedIds">
-                    <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:12px; padding:12px 18px; font-weight:900; cursor:pointer;">
+                    <button type="button" id="rentalBulkDeleteButton" style="background:#fecaca; color:#991b1b; border:none; border-radius:12px; padding:12px 18px; font-weight:900; cursor:pointer;">
                         Padam Rekod Dipilih
                     </button>
                 </form>
@@ -923,14 +923,14 @@
             </div>
 
             <div style="background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 14px; border-radius:14px; font-size:13px; font-weight:800; margin-bottom:15px;">
-                Nota: Padam di sini hanya hide/archive rekod daripada paparan Rekod Sewaan. Data asal masih kekal dalam database.
+                Nota: Padam di sini hanya memadam rekod daripada paparan Rekod Sewaan. Data asal masih kekal dalam database.
             </div>
 
             <div class="table-wrapper">
                 <table>
                     <thead>
                         <tr>
-                            <th style="width:55px;"><input type="checkbox" id="rentalSelectAll" onchange="toggleRentalSelectAll(this)"></th>
+                            <th class="rental-select-col" style="display:none;width:55px;"><input type="checkbox" id="rentalSelectAll" onchange="toggleRentalSelectAll(this)"></th>
                             <th style="width:55px;">No.</th>
                             <th style="width:150px;">Nama Pelanggan</th>
                             <th style="width:130px;">Jenis Pelanggan</th>
@@ -971,7 +971,7 @@
                             @endphp
 
                             <tr>
-                                <td>
+                                <td class="rental-select-col" style="display:none;">
                                     <input type="checkbox" class="rental-record-checkbox" value="{{ $record->appointment_id }}" onchange="updateRentalSelectedIds()">
                                 </td>
                                 <td>{{ $loop->iteration }}</td>
@@ -1039,8 +1039,14 @@
     function updateRentalSelectedIds() {
         const checked = Array.from(document.querySelectorAll('.rental-record-checkbox:checked')).map(item => item.value);
         const hiddenInput = document.getElementById('rentalSelectedIds');
+        const deleteButton = document.getElementById('rentalBulkDeleteButton');
         if (hiddenInput) {
             hiddenInput.value = checked.join(',');
+        }
+
+        if (deleteButton) {
+            deleteButton.style.background = checked.length > 0 ? '#dc2626' : '#fecaca';
+            deleteButton.style.color = checked.length > 0 ? 'white' : '#991b1b';
         }
 
         const selectAll = document.getElementById('rentalSelectAll');
@@ -1057,15 +1063,52 @@
         updateRentalSelectedIds();
     }
 
+    let rentalDeleteMode = false;
+
+    function setRentalDeleteMode(active) {
+        rentalDeleteMode = active;
+        document.querySelectorAll('.rental-select-col').forEach(col => {
+            col.style.display = active ? '' : 'none';
+        });
+
+        if (!active) {
+            document.querySelectorAll('.rental-record-checkbox').forEach(item => {
+                item.checked = false;
+            });
+
+            const selectAll = document.getElementById('rentalSelectAll');
+            if (selectAll) {
+                selectAll.checked = false;
+            }
+        }
+
+        updateRentalSelectedIds();
+    }
+
+    const rentalBulkDeleteButton = document.getElementById('rentalBulkDeleteButton');
+    if (rentalBulkDeleteButton) {
+        rentalBulkDeleteButton.addEventListener('click', function () {
+            if (!rentalDeleteMode) {
+                setRentalDeleteMode(true);
+                return;
+            }
+
+            const form = document.getElementById('rentalBulkDeleteForm');
+            if (form && confirmRentalBulkDelete()) {
+                form.submit();
+            }
+        });
+    }
+
     function confirmRentalBulkDelete() {
         updateRentalSelectedIds();
         const value = document.getElementById('rentalSelectedIds').value;
         if (!value) {
-            alert('Sila pilih sekurang-kurangnya satu rekod sewaan untuk dihide/archive.');
+            alert('Sila pilih sekurang-kurangnya satu rekod sewaan untuk dipadam.');
             return false;
         }
 
-        if (!confirm('Pengesahan pertama: Hide/archive rekod sewaan terpilih daripada paparan Rekod Sewaan?')) {
+        if (!confirm('Pengesahan pertama: Padam rekod sewaan terpilih daripada paparan Rekod Sewaan?')) {
             return false;
         }
 
@@ -1073,7 +1116,7 @@
     }
 
     function confirmRentalYearDelete() {
-        if (!confirm('Pengesahan pertama: Hide/archive semua rekod sewaan untuk tahun yang dipilih daripada paparan Rekod Sewaan?')) {
+        if (!confirm('Pengesahan pertama: Padam semua rekod sewaan untuk tahun yang dipilih daripada paparan Rekod Sewaan?')) {
             return false;
         }
 

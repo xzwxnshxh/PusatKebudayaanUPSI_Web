@@ -334,23 +334,22 @@ class ClientWebController extends Controller
             ->toArray();
     }
 
-    private function currentUserAppointmentsQuery(Request $request)
+    private function currentUserAppointmentsQuery(Request $request, string $visibilityContext = 'default')
     {
         $query = DB::table('appointments');
 
-        /*
-            Apps guna user_cleared=true bila client padam rekod.
-            Web juga perlu tapis column yang sama supaya delete sync antara apps dan web.
-        */
-        if ($this->hasColumn('appointments', 'user_cleared')) {
+        if ($visibilityContext === 'status' && $this->hasColumn('appointments', 'hidden_from_client_status')) {
             $query->where(function ($subQuery) {
-                $subQuery->whereNull('user_cleared')
-                    ->orWhere('user_cleared', false);
+                $subQuery->whereNull('hidden_from_client_status')
+                    ->orWhere('hidden_from_client_status', false);
             });
         }
 
-        if ($this->hasColumn('appointments', 'client_deleted_at')) {
-            $query->whereNull('client_deleted_at');
+        if ($visibilityContext === 'records' && $this->hasColumn('appointments', 'hidden_from_client_records')) {
+            $query->where(function ($subQuery) {
+                $subQuery->whereNull('hidden_from_client_records')
+                    ->orWhere('hidden_from_client_records', false);
+            });
         }
 
         $clientId = $this->clientId($request);
@@ -928,7 +927,7 @@ class ClientWebController extends Controller
             : collect();
 
         $appointments = $this->hasTable('appointments')
-            ? $this->currentUserAppointmentsQuery($request)->orderByDesc('created_at')->get()
+            ? $this->currentUserAppointmentsQuery($request, 'status')->orderByDesc('created_at')->get()
             : collect();
 
         $statusAppointments = $appointments->filter(function ($appointment) {
@@ -1684,7 +1683,7 @@ if ($this->hasTable('profiles')) {
         $data = $this->baseViewData($request, 'status');
 
         $appointments = $this->hasTable('appointments')
-            ? $this->currentUserAppointmentsQuery($request)->orderByDesc('created_at')->get()
+            ? $this->currentUserAppointmentsQuery($request, 'status')->orderByDesc('created_at')->get()
             : collect();
 
         $appointments = $appointments->filter(function ($appointment) {
@@ -1859,23 +1858,25 @@ if ($this->hasTable('profiles')) {
     private function softDeleteClientAppointments(Request $request, array $ids, bool $recordsOnly = false)
     {
         if (empty($ids)) {
-            return $this->clientDeleteResponse($request, false, 'Sila pilih rekod untuk dihide/archive.');
+            return $this->clientDeleteResponse($request, false, 'Sila pilih rekod untuk dipadam.');
         }
 
         if (!$this->hasTable('appointments')) {
             return $this->clientDeleteResponse($request, false, 'Table appointments tidak wujud.');
         }
 
-        if (!$this->hasColumn('appointments', 'user_cleared') && !$this->hasColumn('appointments', 'client_deleted_at')) {
-            return $this->clientDeleteResponse($request, false, 'Column delete client belum wujud. Sila run SQL user_cleared dahulu.');
+        $visibilityColumn = $recordsOnly ? 'hidden_from_client_records' : 'hidden_from_client_status';
+
+        if (!$this->hasColumn('appointments', $visibilityColumn)) {
+            return $this->clientDeleteResponse($request, false, 'Column delete client belum wujud. Sila run migration archive dahulu.');
         }
 
-        $appointments = $this->currentUserAppointmentsQuery($request)
+        $appointments = $this->currentUserAppointmentsQuery($request, $recordsOnly ? 'records' : 'status')
             ->whereIn('id', $ids)
             ->get();
 
         if ($appointments->isEmpty()) {
-            return $this->clientDeleteResponse($request, false, 'Rekod tidak dijumpai atau telah dihide/archive.');
+            return $this->clientDeleteResponse($request, false, 'Rekod tidak dijumpai atau telah dipadam.');
         }
 
         /*
@@ -1894,7 +1895,7 @@ if ($this->hasTable('profiles')) {
             ->all();
 
         if (empty($deletableIds)) {
-            return $this->clientDeleteResponse($request, true, 'Tiada rekod Completed atau Cancelled untuk dihide/archive.', [
+            return $this->clientDeleteResponse($request, true, 'Tiada rekod Completed atau Cancelled untuk dipadam.', [
                 'deleted_count' => 0,
                 'skipped_count' => count($ids),
             ]);
@@ -1902,17 +1903,7 @@ if ($this->hasTable('profiles')) {
 
         $deleteData = [];
 
-        if ($this->hasColumn('appointments', 'user_cleared')) {
-            $deleteData['user_cleared'] = true;
-        }
-
-        if ($this->hasColumn('appointments', 'client_deleted_at')) {
-            $deleteData['client_deleted_at'] = now();
-        }
-
-        if ($this->hasColumn('appointments', 'client_deleted_by')) {
-            $deleteData['client_deleted_by'] = $this->clientId($request);
-        }
+        $deleteData[$visibilityColumn] = true;
 
         if ($this->hasColumn('appointments', 'updated_at')) {
             $deleteData['updated_at'] = now();
@@ -1925,10 +1916,10 @@ if ($this->hasTable('profiles')) {
         $deletedCount = count($deletableIds);
         $skippedCount = count($ids) - $deletedCount;
 
-        $message = $deletedCount . ' rekod berjaya dihide/archive daripada paparan pelanggan. Data masih kekal dalam database.';
+        $message = $deletedCount . ' rekod berjaya dipadam daripada paparan pelanggan. Data masih kekal dalam database.';
 
         if ($skippedCount > 0) {
-            $message .= ' ' . $skippedCount . ' rekod tidak dihide/archive kerana bukan Completed atau Cancelled.';
+            $message .= ' ' . $skippedCount . ' rekod tidak dipadam kerana bukan Completed atau Cancelled.';
         }
 
         return $this->clientDeleteResponse($request, true, $message, [
@@ -1988,7 +1979,7 @@ if ($this->hasTable('profiles')) {
         $data = $this->baseViewData($request, 'records');
 
         $appointments = $this->hasTable('appointments')
-            ? $this->currentUserAppointmentsQuery($request)
+            ? $this->currentUserAppointmentsQuery($request, 'records')
                 ->whereIn('status', ['Completed', 'Cancelled'])
                 ->orderByDesc('created_at')
                 ->get()
