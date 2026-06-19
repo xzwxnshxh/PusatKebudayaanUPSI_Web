@@ -457,13 +457,14 @@
 
         .selected-poster-preview {
             width: 100%;
-            height: 190px;
-            object-fit: cover;
+            height: 220px;
+            object-fit: contain;
+            object-position: center;
             border-radius: 14px;
             margin-top: 14px;
             display: none;
             border: 1px solid #e5e7eb;
-            background: #e5e7eb;
+            background: white;
         }
 
         .app-btn-row {
@@ -542,14 +543,16 @@
             border: 1px solid #e5e7eb;
             padding: 14px;
             text-align: center;
+            overflow: hidden;
         }
 
         .poster-slider img {
             width: 100%;
-            height: 320px;
-            object-fit: cover;
+            height: 330px;
+            object-fit: contain;
+            object-position: center;
             border-radius: 14px;
-            background: #e5e7eb;
+            background: white;
         }
 
         .poster-empty {
