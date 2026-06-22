@@ -499,6 +499,12 @@ Route::prefix('client')->name('client.')->group(function () {
     Route::post('/forgot-password', [ClientAuthController::class, 'sendResetInstruction'])
         ->name('forgot-password.submit');
 
+    Route::get('/reset-password', [ClientAuthController::class, 'showResetPassword'])
+        ->name('reset-password');
+
+    Route::post('/reset-password', [ClientAuthController::class, 'resetPassword'])
+        ->name('reset-password.submit');
+
     Route::get('/complete-profile', [ClientAuthController::class, 'showCompleteProfile'])
         ->name('complete-profile');
 

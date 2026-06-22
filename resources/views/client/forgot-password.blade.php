@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lupa Kata Laluan | Sistem Sewaan Pusat Kebudayaan</title>
+    @php($resetMode = $resetMode ?? false)
+    <title>{{ $resetMode ? 'Tetapkan Kata Laluan Baharu' : 'Lupa Kata Laluan' }} | Sistem Sewaan Pusat Kebudayaan</title>
 
     <style>
         :root {
@@ -181,6 +182,33 @@
             box-shadow: 0 15px 28px rgba(244, 201, 93, 0.24);
         }
 
+        .main-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
+
+        .alert-error,
+        .alert-success {
+            border-radius: 14px;
+            padding: 13px 16px;
+            margin-bottom: 18px;
+            font-size: 14px;
+            font-weight: 800;
+            line-height: 1.45;
+        }
+
+        .alert-error {
+            color: #9b1c1c;
+            background: #fff1f1;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-success {
+            color: #166534;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+        }
+
         .bottom-link {
             text-align: center;
             margin-top: 22px;
@@ -223,9 +251,17 @@
             </div>
 
             <div class="form-title">
-                <h1>Lupa Kata Laluan</h1>
-                <p>Masukkan emel anda. Arahan tetapan semula kata laluan akan dihantar kepada emel tersebut.</p>
+                <h1>{{ $resetMode ? 'Kata Laluan Baharu' : 'Lupa Kata Laluan' }}</h1>
+                <p>
+                    {{ $resetMode
+                        ? 'Masukkan kata laluan baharu anda. Kata laluan lama tidak lagi boleh digunakan selepas perubahan ini.'
+                        : 'Masukkan emel anda. Arahan tetapan semula kata laluan akan dihantar kepada emel tersebut.' }}
+                </p>
             </div>
+
+            @if ($resetMode)
+                <div id="recoveryError" class="alert-error" hidden></div>
+            @endif
 
             @if ($errors->any())
                 <div class="alert-error">{{ $errors->first() }}</div>
@@ -235,15 +271,34 @@
                 <div class="alert-success">{{ session('success') }}</div>
             @endif
 
-            <form id="forgotForm" method="POST" action="{{ route('client.forgot-password.submit') }}">
-                @csrf
-                <div class="input-wrap">
-                    <span class="icon">✉</span>
-                    <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="Emel" required>
-                </div>
+            @if ($resetMode)
+                <form id="resetForm" method="POST" action="{{ route('client.reset-password.submit') }}">
+                    @csrf
+                    <input type="hidden" id="access_token" name="access_token" value="{{ old('access_token') }}">
 
-                <button type="submit" class="main-btn">Hantar</button>
-            </form>
+                    <div class="input-wrap">
+                        <span class="icon">&#128274;</span>
+                        <input type="password" id="password" name="password" placeholder="Kata laluan baharu" minlength="6" required autocomplete="new-password">
+                    </div>
+
+                    <div class="input-wrap">
+                        <span class="icon">&#128274;</span>
+                        <input type="password" id="password_confirmation" name="password_confirmation" placeholder="Sahkan kata laluan baharu" minlength="6" required autocomplete="new-password">
+                    </div>
+
+                    <button id="resetButton" type="submit" class="main-btn">Simpan Kata Laluan Baharu</button>
+                </form>
+            @else
+                <form id="forgotForm" method="POST" action="{{ route('client.forgot-password.submit') }}">
+                    @csrf
+                    <div class="input-wrap">
+                        <span class="icon">✉</span>
+                        <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="Emel" required>
+                    </div>
+
+                    <button type="submit" class="main-btn">Hantar</button>
+                </form>
+            @endif
 
             <div class="bottom-link">
                 Ingat kata laluan? <a href="{{ url('/client/login') }}">Log In</a>
@@ -251,7 +306,32 @@
         </section>
     </main>
 
-    <script>
-    </script>
+    @if ($resetMode)
+        <script>
+            (() => {
+                const fragment = new URLSearchParams(window.location.hash.slice(1));
+                const query = new URLSearchParams(window.location.search);
+                const tokenInput = document.getElementById('access_token');
+                const resetButton = document.getElementById('resetButton');
+                const recoveryError = document.getElementById('recoveryError');
+                const accessToken = fragment.get('access_token');
+                const recoveryType = fragment.get('type');
+                const errorMessage = fragment.get('error_description') || query.get('error_description');
+
+                if (accessToken && (!recoveryType || recoveryType === 'recovery')) {
+                    tokenInput.value = accessToken;
+                    history.replaceState(null, '', window.location.pathname);
+                }
+
+                if (errorMessage || !tokenInput.value) {
+                    recoveryError.textContent = errorMessage
+                        ? errorMessage
+                        : 'Pautan tetapan semula tidak sah atau telah tamat tempoh. Sila minta pautan baharu.';
+                    recoveryError.hidden = false;
+                    resetButton.disabled = true;
+                }
+            })();
+        </script>
+    @endif
 </body>
 </html>

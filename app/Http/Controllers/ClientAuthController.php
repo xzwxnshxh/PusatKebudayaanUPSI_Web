@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\SupabaseStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class ClientAuthController extends Controller
@@ -70,6 +71,11 @@ class ClientAuthController extends Controller
     public function showForgotPassword()
     {
         return view('client.forgot-password');
+    }
+
+    public function showResetPassword()
+    {
+        return view('client.forgot-password', ['resetMode' => true]);
     }
 
     public function register(Request $request)
@@ -283,8 +289,10 @@ class ClientAuthController extends Controller
             'email' => ['required', 'email'],
         ]);
 
+        $redirectUrl = route('client.reset-password');
+
         $response = Http::timeout(20)->withHeaders($this->headers())
-            ->post($this->supabaseUrl() . '/auth/v1/recover', [
+            ->post($this->supabaseUrl() . '/auth/v1/recover?redirect_to=' . rawurlencode($redirectUrl), [
                 'email' => $validated['email'],
             ]);
 
@@ -296,6 +304,75 @@ class ClientAuthController extends Controller
 
         return redirect()->route('client.login')
             ->with('success', 'Arahan tetapan semula kata laluan telah dihantar ke emel anda.');
+    }
+
+    public function resetPassword(Request $request)
+    {
+        if (!$this->supabaseIsConfigured()) {
+            return $this->supabaseNotConfiguredResponse();
+        }
+
+        $validator = Validator::make($request->all(), [
+            'access_token' => ['required', 'string'],
+            'password' => [
+                'required',
+                'confirmed',
+                'min:6',
+                'regex:/[A-Z]/',
+                'regex:/[0-9]/',
+                'regex:/[^A-Za-z0-9]/',
+            ],
+        ], [
+            'access_token.required' => 'Pautan tetapan semula tidak sah atau telah tamat tempoh. Sila minta pautan baharu.',
+            'password.confirmed' => 'Sahkan kata laluan tidak sama.',
+            'password.regex' => 'Kata laluan mesti ada huruf besar, nombor dan simbol khas.',
+        ]);
+
+        if ($validator->fails()) {
+            return back()
+                ->withInput($request->only('access_token'))
+                ->withErrors($validator);
+        }
+
+        $validated = $validator->validated();
+        $accessToken = $validated['access_token'];
+
+        $response = Http::timeout(20)->withHeaders($this->headers($accessToken))
+            ->put($this->supabaseUrl() . '/auth/v1/user', [
+                'password' => $validated['password'],
+            ]);
+
+        if ($response->failed()) {
+            return back()
+                ->withInput(['access_token' => $accessToken])
+                ->withErrors([
+                    'password' => $this->supabaseError(
+                        $response,
+                        'Pautan tetapan semula tidak sah atau telah tamat tempoh. Sila minta pautan baharu.'
+                    ),
+                ]);
+        }
+
+        try {
+        try {
+            Http::timeout(20)->withHeaders($this->headers($accessToken))
+                ->post($this->supabaseUrl() . '/auth/v1/logout?scope=global');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        session()->forget([
+            'client_id',
+            'client_email',
+            'supabase_access_token',
+            'supabase_refresh_token',
+        ]);
+
+        return redirect()->route('client.login')
+            ->with('success', 'Kata laluan berjaya ditetapkan semula. Sila log masuk menggunakan kata laluan baharu.');
     }
 
     public function logout()
