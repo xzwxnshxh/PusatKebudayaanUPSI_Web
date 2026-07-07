@@ -30,7 +30,10 @@
                 <p>Kemaskini maklumat profil untuk memudahkan proses temu janji dan sewaan.</p>
             </div>
 
-            <a class="btn btn-outline" href="{{ $logoutUrl }}" onclick="return confirm('Adakah anda pasti mahu log out?')"><span style="background:linear-gradient(135deg,#ef233c,#b91c1c);color:white;min-width:190px;min-height:66px;padding:18px 34px;border-radius:999px;font-size:22px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;">Log Out</span></a>
+            <div class="profile-page-actions">
+                <button class="btn btn-blue" type="button" id="appsInfoBtn">Apps Info</button>
+                <a class="btn btn-outline" href="{{ $logoutUrl }}" onclick="return confirm('Adakah anda pasti mahu log out?')"><span style="background:linear-gradient(135deg,#ef233c,#b91c1c);color:white;min-width:190px;min-height:66px;padding:18px 34px;border-radius:999px;font-size:22px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;">Log Out</span></a>
+            </div>
         </div>
 
         <form method="POST" action="{{ route('client.profile.update') }}" class="card card-pad" enctype="multipart/form-data" id="profileForm">
@@ -118,12 +121,71 @@
                 <button class="btn btn-primary" type="submit" id="saveProfileBtn" style="display:none;">Simpan Kemaskini</button>
             </div>
         </form>
+
+        <div class="apps-info-modal" id="appsInfoModal" aria-hidden="true">
+            <div class="apps-info-backdrop" data-apps-info-close></div>
+            <div class="apps-info-dialog" role="dialog" aria-modal="true" aria-labelledby="appsInfoTitle">
+                <div class="apps-info-header">
+                    <div>
+                        <span class="apps-info-kicker">Work-Based Learning</span>
+                        <h3 id="appsInfoTitle">Apps Info</h3>
+                    </div>
+                    <button class="apps-info-close" type="button" aria-label="Tutup Apps Info" data-apps-info-close>&times;</button>
+                </div>
+
+                <div class="apps-info-body">
+                    <section class="apps-info-section">
+                        <h4>Tentang Projek WBL</h4>
+                        <p>Sistem Pengurusan Sewaan Pusat Kebudayaan UPSI merupakan projek Work-Based Learning (WBL) yang dibangunkan bagi membantu pengurusan sewaan di Pusat Kebudayaan UPSI secara digital, sistematik dan lebih cekap. Sistem ini membolehkan pengguna menyemak item sewaan, membuat permohonan janji temu, melihat ketersediaan item, serta membantu pentadbir mengurus kelulusan, pembayaran, pemulangan item dan laporan sewaan dengan lebih teratur.</p>
+                    </section>
+
+                    <section class="apps-info-section">
+                        <h4>Pembangun</h4>
+                        <ul>
+                            <li>Twinkle Magdelyn Anak Chrispian &mdash; D20231106523</li>
+                            <li>Mayryaen Gladya Anak Apoi &mdash; D20231106446</li>
+                            <li>Kiong Xue Kee &mdash; D20231106506</li>
+                        </ul>
+                    </section>
+
+                    <section class="apps-info-section">
+                        <h4>Kursus Terlibat</h4>
+                        <ul>
+                            <li>DTB3013 &mdash; Keusahawanan Digital</li>
+                            <li>DTD3053 &mdash; Pengaturcaraan Web untuk Sistem Maklumat</li>
+                            <li>DTS3073 &mdash; Reka Bentuk dan Pembangunan Aplikasi Mudah Alih</li>
+                        </ul>
+                    </section>
+
+                    <section class="apps-info-section">
+                        <h4>Pensyarah</h4>
+                        <ul>
+                            <li>Encik Rasyidi bin Johan</li>
+                            <li>Profesor Madya Dr. Aslina binti Saad</li>
+                            <li>Dr. Norhisham bin Mohamad Nordin</li>
+                        </ul>
+                    </section>
+
+                    <section class="apps-info-section">
+                        <h4>Fakulti</h4>
+                        <p>Fakulti Komputeran dan Meta-Teknologi</p>
+                    </section>
+
+                    <section class="apps-info-section apps-info-copyright">
+                        <h4>Hak Cipta</h4>
+                        <p>Hak Cipta &copy; Fakulti Komputeran dan Meta-Teknologi</p>
+                    </section>
+                </div>
+            </div>
+        </div>
     </section>
 </div>
 @endsection
 
 @push('scripts')
 <script>
+    const appsInfoBtn = document.getElementById('appsInfoBtn');
+    const appsInfoModal = document.getElementById('appsInfoModal');
     const editProfileBtn = document.getElementById('editProfileBtn');
     const saveProfileBtn = document.getElementById('saveProfileBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
@@ -135,6 +197,27 @@
     const profileImage = document.getElementById('profileImage');
     const avatarPreview = document.getElementById('avatarPreview');
     const avatarIcon = document.getElementById('avatarIcon');
+
+    function openAppsInfo() {
+        appsInfoModal.classList.add('is-open');
+        appsInfoModal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('modal-open');
+
+        const closeButton = appsInfoModal.querySelector('.apps-info-close');
+        if (closeButton) {
+            closeButton.focus();
+        }
+    }
+
+    function closeAppsInfo() {
+        appsInfoModal.classList.remove('is-open');
+        appsInfoModal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('modal-open');
+
+        if (appsInfoBtn) {
+            appsInfoBtn.focus();
+        }
+    }
 
     function updateConditionalFields() {
         const selected = clientType.value;
@@ -165,6 +248,20 @@
     clientType.addEventListener('change', updateConditionalFields);
     updateConditionalFields();
     setEditMode(false);
+
+    if (appsInfoBtn && appsInfoModal) {
+        appsInfoBtn.addEventListener('click', openAppsInfo);
+
+        appsInfoModal.querySelectorAll('[data-apps-info-close]').forEach(closeTrigger => {
+            closeTrigger.addEventListener('click', closeAppsInfo);
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && appsInfoModal.classList.contains('is-open')) {
+                closeAppsInfo();
+            }
+        });
+    }
 
     if (profileImage) {
         profileImage.addEventListener('change', function (event) {
