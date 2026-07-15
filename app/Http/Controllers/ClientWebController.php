@@ -838,8 +838,9 @@ class ClientWebController extends Controller
             $clean = trim($line);
 
             if (str_starts_with($clean, '-')) {
-                $name = trim(explode('|', str_replace('-', '', $clean, 1))[0] ?? '');
-
+                 $clean = ltrim($clean, '- ');
+        $parts = explode('|', $clean);
+        $name = trim($parts[0] ?? '');
                 if ($name !== '') {
                     $names[] = $name;
                 }
@@ -2017,10 +2018,15 @@ if ($this->hasTable('profiles')) {
 
         $appointments = $this->hasTable('appointments')
             ? $this->currentUserAppointmentsQuery($request, 'records')
-                ->whereIn('status', ['Completed', 'Cancelled'])
                 ->orderByDesc('created_at')
                 ->get()
             : collect();
+
+        $appointments = $appointments->filter(function ($appointment) {
+            $status = strtolower(trim($this->appointmentStatus($appointment)));
+
+            return in_array($status, ['completed', 'cancelled'], true);
+        })->values();
 
         $statusFilter = trim((string) $request->input(
             'status',
@@ -2058,12 +2064,38 @@ if ($this->hasTable('profiles')) {
         };
 
         $statusFilterKey = $normalizeStatus($statusFilter);
+        $selectedStatus = $statusFilterKey !== '' && !in_array($statusFilterKey, ['semua', 'all', 'all_status', 'semua_status'], true)
+            ? $statusFilterKey
+            : 'all';
 
         if ($statusFilterKey !== '' && !in_array($statusFilterKey, ['semua', 'all', 'all_status', 'semua_status'], true)) {
             $appointments = $appointments->filter(function ($appointment) use ($statusFilterKey, $normalizeStatus) {
                 return $normalizeStatus($this->displayStatus($appointment)) === $statusFilterKey;
             })->values();
         }
+
+        $recordYears = $appointments
+            ->map(function ($appointment) {
+                $date = $appointment->appointment_date
+                    ?? $appointment->pickup_date
+                    ?? $appointment->return_date
+                    ?? $appointment->created_at
+                    ?? null;
+
+                if (!$date) {
+                    return null;
+                }
+
+                try {
+                    return Carbon::parse($date)->format('Y');
+                } catch (\Throwable $e) {
+                    return null;
+                }
+            })
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values();
 
         if ($yearFilter !== '' && !in_array(strtolower($yearFilter), ['semua', 'all', 'semua tahun', 'semua_tahun'], true)) {
             $appointments = $appointments->filter(function ($appointment) use ($yearFilter) {
@@ -2091,6 +2123,9 @@ if ($this->hasTable('profiles')) {
 
         $data += [
             'appointments' => $appointments,
+            'selectedStatus' => $selectedStatus,
+            'selectedYear' => $yearFilter !== '' ? $yearFilter : 'all',
+            'recordYears' => $recordYears,
             'helpers' => $this,
         ];
 
