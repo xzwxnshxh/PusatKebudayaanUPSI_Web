@@ -292,6 +292,20 @@ class AdminItemController extends Controller
         $supabaseStorage = app(SupabaseStorage::class);
         $requiresRemoteStorage = app()->environment('production');
 
+        if ($requiresRemoteStorage) {
+            if (!$supabaseStorage->isConfigured()) {
+                throw ValidationException::withMessages([
+                    'images' => 'Supabase Storage belum dikonfigurasi di Render. Sila tetapkan SUPABASE_URL, SUPABASE_ANON_KEY dan SUPABASE_SERVICE_ROLE_KEY.',
+                ]);
+            }
+
+            if (!$supabaseStorage->hasServiceRoleKey()) {
+                throw ValidationException::withMessages([
+                    'images' => 'SUPABASE_SERVICE_ROLE_KEY belum ditetapkan di Render. Sila tambah service_role key dari Supabase Project Settings > API, kemudian redeploy.',
+                ]);
+            }
+        }
+
         if (count($files) > 0) {
             foreach ($files as $file) {
                 if ($file && $file->isValid()) {
@@ -306,7 +320,7 @@ class AdminItemController extends Controller
                             $file,
                             'item-images',
                             'items',
-                            session('admin_supabase_access_token')
+                            $requiresRemoteStorage ? null : session('admin_supabase_access_token')
                         );
 
                         if ($uploadedUrl) {
@@ -316,13 +330,9 @@ class AdminItemController extends Controller
 
                         if ($requiresRemoteStorage) {
                             throw ValidationException::withMessages([
-                                'images' => 'Gagal memuat naik gambar ke Supabase Storage. Sila semak bucket item-images, storage policy dan SUPABASE_SERVICE_ROLE_KEY di Render.',
+                                'images' => $this->supabaseUploadErrorMessage($supabaseStorage),
                             ]);
                         }
-                    } elseif ($requiresRemoteStorage) {
-                        throw ValidationException::withMessages([
-                            'images' => 'Supabase Storage belum dikonfigurasi di Render. Sila tetapkan SUPABASE_URL, SUPABASE_ANON_KEY dan SUPABASE_SERVICE_ROLE_KEY.',
-                        ]);
                     }
 
                     $fileName = time() . '_' . uniqid() . '.' . $extension;
@@ -342,6 +352,17 @@ class AdminItemController extends Controller
         }
 
         return $imageUrls;
+    }
+
+    private function supabaseUploadErrorMessage(SupabaseStorage $storage): string
+    {
+        $detail = trim((string) $storage->lastUploadError());
+
+        if ($detail !== '') {
+            return 'Gagal memuat naik gambar ke Supabase Storage. Butiran Supabase: ' . $detail;
+        }
+
+        return 'Gagal memuat naik gambar ke Supabase Storage. Sila semak bucket item-images, storage policy dan SUPABASE_SERVICE_ROLE_KEY di Render.';
     }
 
     private function getCurrentImages($item)

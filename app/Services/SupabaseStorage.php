@@ -8,9 +8,21 @@ use Illuminate\Support\Str;
 
 class SupabaseStorage
 {
+    private ?string $lastUploadError = null;
+
     public function isConfigured(): bool
     {
         return $this->url() !== '' && $this->key() !== '';
+    }
+
+    public function hasServiceRoleKey(): bool
+    {
+        return $this->serviceRoleKey() !== '';
+    }
+
+    public function lastUploadError(): ?string
+    {
+        return $this->lastUploadError;
     }
 
     public function publicUrl(string $bucket, string $path): string
@@ -34,7 +46,12 @@ class SupabaseStorage
 
     public function uploadPath(string $localPath, string $mimeType, string $bucket, string $objectPath, ?string $accessToken = null): ?string
     {
+        $this->lastUploadError = null;
+
         if (!$this->isConfigured() || !is_file($localPath)) {
+            $this->lastUploadError = !$this->isConfigured()
+                ? 'Supabase URL atau key tidak lengkap.'
+                : 'Fail upload sementara tidak dijumpai.';
             return null;
         }
 
@@ -47,7 +64,8 @@ class SupabaseStorage
         }
 
         if ($response->failed()) {
-            report(new \RuntimeException('Supabase upload failed: ' . $response->body()));
+            $this->lastUploadError = trim('HTTP ' . $response->status() . ' ' . $response->body());
+            report(new \RuntimeException('Supabase upload failed: ' . $this->lastUploadError));
             return null;
         }
 
