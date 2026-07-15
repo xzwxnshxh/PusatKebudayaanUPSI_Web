@@ -6,6 +6,8 @@ use App\Models\Category;
 use App\Models\Item;
 use App\Services\SupabaseStorage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 
 class AdminItemController extends Controller
@@ -288,10 +290,9 @@ class AdminItemController extends Controller
         $imageUrls = [];
         $files = $this->getIncomingFiles($request);
         $supabaseStorage = app(SupabaseStorage::class);
+        $requiresRemoteStorage = app()->environment('production');
 
         if (count($files) > 0) {
-            $uploadPath = public_path('uploads/items');
-
             foreach ($files as $file) {
                 if ($file && $file->isValid()) {
                     $extension = strtolower($file->getClientOriginalExtension());
@@ -312,22 +313,30 @@ class AdminItemController extends Controller
                             $imageUrls[] = $uploadedUrl;
                             continue;
                         }
+
+                        if ($requiresRemoteStorage) {
+                            throw ValidationException::withMessages([
+                                'images' => 'Gagal memuat naik gambar ke Supabase Storage. Sila semak bucket item-images, storage policy dan SUPABASE_SERVICE_ROLE_KEY di Render.',
+                            ]);
+                        }
+                    } elseif ($requiresRemoteStorage) {
+                        throw ValidationException::withMessages([
+                            'images' => 'Supabase Storage belum dikonfigurasi di Render. Sila tetapkan SUPABASE_URL, SUPABASE_ANON_KEY dan SUPABASE_SERVICE_ROLE_KEY.',
+                        ]);
                     }
 
                     $fileName = time() . '_' . uniqid() . '.' . $extension;
 
                     try {
-                        if (!file_exists($uploadPath)) {
-                            mkdir($uploadPath, 0777, true);
-                        }
-
-                        $file->move($uploadPath, $fileName);
+                        $storedPath = $file->storeAs('items', $fileName, 'public');
                     } catch (\Throwable $e) {
                         report($e);
                         continue;
                     }
 
-                    $imageUrls[] = $request->getSchemeAndHttpHost() . '/uploads/items/' . $fileName;
+                    if ($storedPath) {
+                        $imageUrls[] = Storage::disk('public')->url($storedPath);
+                    }
                 }
             }
         }
