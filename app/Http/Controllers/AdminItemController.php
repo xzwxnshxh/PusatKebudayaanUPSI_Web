@@ -6,8 +6,6 @@ use App\Models\Category;
 use App\Models\Item;
 use App\Services\SupabaseStorage;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 
 class AdminItemController extends Controller
@@ -290,23 +288,10 @@ class AdminItemController extends Controller
         $imageUrls = [];
         $files = $this->getIncomingFiles($request);
         $supabaseStorage = app(SupabaseStorage::class);
-        $requiresRemoteStorage = app()->environment('production');
-
-        if ($requiresRemoteStorage) {
-            if (!$supabaseStorage->isConfigured()) {
-                throw ValidationException::withMessages([
-                    'images' => 'Supabase Storage belum dikonfigurasi di Render. Sila tetapkan SUPABASE_URL, SUPABASE_ANON_KEY dan SUPABASE_SERVICE_ROLE_KEY.',
-                ]);
-            }
-
-            if (!$supabaseStorage->hasServiceRoleKey()) {
-                throw ValidationException::withMessages([
-                    'images' => 'SUPABASE_SERVICE_ROLE_KEY belum ditetapkan di Render. Sila tambah service_role key dari Supabase Project Settings > API, kemudian redeploy.',
-                ]);
-            }
-        }
 
         if (count($files) > 0) {
+            $uploadPath = public_path('uploads/items');
+
             foreach ($files as $file) {
                 if ($file && $file->isValid()) {
                     $extension = strtolower($file->getClientOriginalExtension());
@@ -320,33 +305,39 @@ class AdminItemController extends Controller
                             $file,
                             'item-images',
                             'items',
-                            $requiresRemoteStorage ? null : session('admin_supabase_access_token')
+                            session('admin_supabase_access_token')
                         );
 
                         if ($uploadedUrl) {
                             $imageUrls[] = $uploadedUrl;
                             continue;
                         }
+                    }
 
-                        if ($requiresRemoteStorage) {
-                            throw ValidationException::withMessages([
-                                'images' => $this->supabaseUploadErrorMessage($supabaseStorage),
-                            ]);
+                    if (app()->environment('production')) {
+                        $dataUrl = $this->imageDataUrl($file);
+
+                        if ($dataUrl) {
+                            $imageUrls[] = $dataUrl;
                         }
+
+                        continue;
                     }
 
                     $fileName = time() . '_' . uniqid() . '.' . $extension;
 
                     try {
-                        $storedPath = $file->storeAs('items', $fileName, 'public');
+                        if (!file_exists($uploadPath)) {
+                            mkdir($uploadPath, 0775, true);
+                        }
+
+                        $file->move($uploadPath, $fileName);
                     } catch (\Throwable $e) {
                         report($e);
                         continue;
                     }
 
-                    if ($storedPath) {
-                        $imageUrls[] = Storage::disk('public')->url($storedPath);
-                    }
+                    $imageUrls[] = $request->getSchemeAndHttpHost() . '/uploads/items/' . $fileName;
                 }
             }
         }
@@ -354,15 +345,31 @@ class AdminItemController extends Controller
         return $imageUrls;
     }
 
-    private function supabaseUploadErrorMessage(SupabaseStorage $storage): string
+    private function imageDataUrl($file): ?string
     {
-        $detail = trim((string) $storage->lastUploadError());
+        $path = $file->getRealPath();
 
-        if ($detail !== '') {
-            return 'Gagal memuat naik gambar ke Supabase Storage. Butiran Supabase: ' . $detail;
+        if (!$path || !is_file($path)) {
+            return null;
         }
 
-        return 'Gagal memuat naik gambar ke Supabase Storage. Sila semak bucket item-images, storage policy dan SUPABASE_SERVICE_ROLE_KEY di Render.';
+        $mimeType = $file->getMimeType() ?: 'image/jpeg';
+
+        if (!in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            $mimeType = match (strtolower($file->getClientOriginalExtension())) {
+                'png' => 'image/png',
+                'webp' => 'image/webp',
+                default => 'image/jpeg',
+            };
+        }
+
+        $contents = file_get_contents($path);
+
+        if ($contents === false) {
+            return null;
+        }
+
+        return 'data:' . $mimeType . ';base64,' . base64_encode($contents);
     }
 
     private function getCurrentImages($item)

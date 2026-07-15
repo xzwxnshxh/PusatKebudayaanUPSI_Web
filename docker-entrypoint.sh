@@ -7,6 +7,7 @@ mkdir -p \
   storage/framework/views \
   storage/logs \
   storage/app/public \
+  public/uploads/items \
   bootstrap/cache
 
 required_env="APP_KEY APP_URL DB_CONNECTION DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD SUPABASE_URL SUPABASE_ANON_KEY"
@@ -19,7 +20,7 @@ for name in $required_env; do
   fi
 done
 
-chown -R www-data:www-data storage bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache public/uploads
 
 php artisan config:clear --no-interaction
 php artisan cache:clear --no-interaction || true

@@ -74,6 +74,10 @@ class Item extends Model
 
         $path = str_replace('\\', '/', $path);
 
+        if (str_starts_with($path, 'data:image/')) {
+            return $path;
+        }
+
         if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
             return $path;
         }
